@@ -252,7 +252,7 @@ private fun SampleDataNotice(onConnect: () -> Unit) {
 @Composable
 private fun HeroCard(s: DashboardSummary, now: Instant, actions: DashboardActions) {
     val progress = s.dailyProgress()
-    val usesTarget = s.reviewMode != ReviewManagementMode.STANDARD
+    val usesTarget = s.plan?.let { it.todayGoal != null } ?: (s.reviewMode != ReviewManagementMode.STANDARD)
     val action = s.nextAction()
     val real = MittsuTheme.colors.real
 
@@ -316,6 +316,9 @@ private fun HeroCard(s: DashboardSummary, now: Instant, actions: DashboardAction
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("plan-line"),
             )
+        } else if (s.plan?.onHoliday == true) {
+            Spacer(Modifier.height(12.dp))
+            Text(planLine(s), style = MaterialTheme.typography.bodySmall, color = MittsuTheme.colors.holiday, modifier = Modifier.testTag("plan-line"))
         }
 
         Spacer(Modifier.height(20.dp))
@@ -343,6 +346,10 @@ private fun HeroCard(s: DashboardSummary, now: Instant, actions: DashboardAction
 /** One line explaining today's goal under the chosen review mode. */
 internal fun planLine(s: DashboardSummary): String {
     val plan = s.plan ?: return "${s.reviewMode.label} mode"
+    if (plan.onHoliday) {
+        return "Holiday Mode, day ${plan.holidayDay} of ${plan.holidayLength}. " +
+            (plan.todayGoal?.let { "A keep-warm goal of $it a day." } ?: "No daily goal while you're away.")
+    }
     val clear = when (val d = plan.daysToClear) {
         null -> if (plan.backlog > 0) "At this pace new reviews arrive faster than the backlog shrinks." else null
         0 -> null

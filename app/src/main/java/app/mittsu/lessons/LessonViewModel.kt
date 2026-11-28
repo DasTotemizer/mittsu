@@ -141,7 +141,7 @@ class LessonViewModel(
         val (due, next24h, history) = lessons.reviewLoad(clock(), today.minusDays(60))
         val plan = app.mittsu.domain.model.ReviewPlan.compute(
             settings.reviewMode, settings.dailyTarget, history.firstOrNull { it.date == today }?.reviews ?: 0,
-            due, next24h, today, settings.recoveryStartedOn, history,
+            due, next24h, today, settings.recoveryStartedOn, history, settings.holiday,
         )
         _state.update {
             // A background refresh must never pull the user out of cards or a quiz they've started.

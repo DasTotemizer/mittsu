@@ -86,7 +86,7 @@ class ReviewsViewModel(
         val completedToday = history.firstOrNull { it.date == today }?.reviews ?: 0
         val plan = ReviewPlan.compute(
             settings.reviewMode, settings.dailyTarget, completedToday, info.dueNow, info.dueNext24h,
-            today, settings.recoveryStartedOn, history,
+            today, settings.recoveryStartedOn, history, settings.holiday,
         )
         val default = SessionSize.default(plan.todayGoal, completedToday, ready)
         val options = SessionSize.options(ready)

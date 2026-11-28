@@ -160,4 +160,25 @@ class ScreenshotCapture {
             DashboardActions(),
         )
     }
+
+    @Test fun holidayLight() = shootContent("holiday-light", ThemePreference.LIGHT) {
+        val today = java.time.LocalDate.of(2026, 11, 28)
+        val plan = app.mittsu.holiday.HolidayPlan.of(today.plusDays(22), today.plusDays(31), keepWarm = 5)
+        app.mittsu.holiday.HolidayScreen(
+            app.mittsu.holiday.HolidayUiState(today = today, connected = true, saved = plan, status = plan.status(today),
+                draft = app.mittsu.holiday.HolidayDraft(plan.startDate, plan.endDate, 5, true), reviewsWaitingOnReturn = 186),
+            app.mittsu.holiday.HolidayActions(),
+        )
+    }
+
+    @Test fun holidayAwayDark() = shootContent("holiday-away-dark", ThemePreference.DARK) {
+        val today = java.time.LocalDate.of(2026, 11, 28)
+        val plan = app.mittsu.holiday.HolidayPlan.of(today.minusDays(3), today.plusDays(6))
+        app.mittsu.holiday.HolidayScreen(
+            app.mittsu.holiday.HolidayUiState(today = today, connected = true, saved = plan, status = plan.status(today),
+                draft = app.mittsu.holiday.HolidayDraft(plan.startDate, plan.endDate, 0, true), reviewsWaitingOnReturn = 240,
+                vacationSince = java.time.Instant.parse("2026-11-25T08:00:00Z")),
+            app.mittsu.holiday.HolidayActions(),
+        )
+    }
 }

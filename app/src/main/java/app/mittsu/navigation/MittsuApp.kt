@@ -29,7 +29,9 @@ import app.mittsu.AppContainer
 import app.mittsu.dashboard.DashboardActions
 import app.mittsu.dashboard.DashboardScreen
 import app.mittsu.dashboard.DashboardViewModel
+import app.mittsu.holiday.HolidayActions
 import app.mittsu.holiday.HolidayScreen
+import app.mittsu.holiday.HolidayViewModel
 import app.mittsu.lessons.LessonActions
 import app.mittsu.lessons.LessonViewModel
 import app.mittsu.lessons.LessonsScreen
@@ -206,9 +208,22 @@ fun MittsuApp(container: AppContainer, navController: NavHostController = rememb
                 )
             }
             composable(Routes.HOLIDAY) {
+                val vm: HolidayViewModel = viewModel(factory = HolidayViewModel.factory(container))
+                val state by vm.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { vm.onOpen() }
                 HolidayScreen(
-                    onOpenVacationSettings = { context.openExternalUrl(WaniKaniConfig.ACCOUNT_SETTINGS_URL) },
-                    onBack = navController::popBackStack,
+                    state = state,
+                    actions = HolidayActions(
+                        onDates = vm::setDates,
+                        onKeepWarm = vm::setKeepWarm,
+                        onEaseBackIn = vm::setEaseBackIn,
+                        onSave = vm::save,
+                        onEndNow = vm::endNow,
+                        onCancel = vm::cancel,
+                        onCheckVacation = vm::checkVacationMode,
+                        onOpenVacationSettings = { context.openExternalUrl(WaniKaniConfig.ACCOUNT_SETTINGS_URL) },
+                        onBack = navController::popBackStack,
+                    ),
                 )
             }
             composable(Routes.STATS) { StatsScreen() }

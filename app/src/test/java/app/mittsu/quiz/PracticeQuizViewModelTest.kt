@@ -39,6 +39,7 @@ class FakeSettings(initial: AppSettings = AppSettings()) : SettingsRepository {
     override suspend fun setAdaptiveDifficulty(enabled: Boolean) { settings.value = settings.value.copy(adaptiveDifficulty = enabled) }
     override suspend fun setQuizFocus(focus: QuizFocus) { settings.value = settings.value.copy(quizFocus = focus) }
     override suspend fun setRandomiseAnswers(enabled: Boolean) { settings.value = settings.value.copy(randomiseAnswers = enabled) }
+    override suspend fun setHoliday(plan: app.mittsu.holiday.HolidayPlan?) { settings.value = settings.value.copy(holiday = plan) }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -12,6 +12,7 @@ import app.mittsu.domain.model.Difficulty
 import app.mittsu.domain.model.ReviewManagementMode
 import app.mittsu.domain.model.ThemePreference
 import app.mittsu.quiz.QuizFocus
+import app.mittsu.holiday.HolidayPlan
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -25,6 +26,8 @@ data class AppSettings(
     val randomiseAnswers: Boolean = true,
     /** The day Gentle Recovery was switched on; its daily goal ramps up from here. */
     val recoveryStartedOn: java.time.LocalDate? = null,
+    /** Holiday Mode, planned in Mittsu. Separate from WaniKani's own Vacation Mode. */
+    val holiday: HolidayPlan? = null,
 ) {
     companion object {
         const val DEFAULT_DAILY_TARGET = 50
@@ -41,6 +44,7 @@ interface SettingsRepository {
     suspend fun setAdaptiveDifficulty(enabled: Boolean)
     suspend fun setQuizFocus(focus: QuizFocus)
     suspend fun setRandomiseAnswers(enabled: Boolean)
+    suspend fun setHoliday(plan: HolidayPlan?)
 }
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "mittsu_settings")
@@ -58,6 +62,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
         val focus = stringPreferencesKey("quiz_focus")
         val randomise = booleanPreferencesKey("randomise_answers")
         val recoveryStart = stringPreferencesKey("recovery_started_on")
+        val holiday = stringPreferencesKey("holiday_plan")
     }
 
     override val settings: Flow<AppSettings> = store.data.map { p ->
@@ -70,6 +75,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
             adaptiveDifficulty = p[Keys.adaptive] ?: false,
             quizFocus = p[Keys.focus].toEnum(QuizFocus.MIXED),
             randomiseAnswers = p[Keys.randomise] ?: true,
+            holiday = p[Keys.holiday]?.let(HolidayPlan::decode),
             recoveryStartedOn = p[Keys.recoveryStart]?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() },
         )
     }
@@ -92,6 +98,9 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
     override suspend fun setAdaptiveDifficulty(enabled: Boolean) { store.edit { it[Keys.adaptive] = enabled } }
     override suspend fun setQuizFocus(focus: QuizFocus) { store.edit { it[Keys.focus] = focus.name } }
     override suspend fun setRandomiseAnswers(enabled: Boolean) { store.edit { it[Keys.randomise] = enabled } }
+    override suspend fun setHoliday(plan: HolidayPlan?) {
+        store.edit { if (plan == null) it.remove(Keys.holiday) else it[Keys.holiday] = plan.encode() }
+    }
 }
 
 private inline fun <reified E : Enum<E>> String?.toEnum(default: E): E =

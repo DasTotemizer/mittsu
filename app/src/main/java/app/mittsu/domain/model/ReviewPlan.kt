@@ -16,6 +16,9 @@ data class DayCount(val date: LocalDate, val reviews: Int, val lessons: Int = 0)
  *   reviewed since starting, up to the full target. Apprentice items come first, because they are
  *   the ones closest to being forgotten, and lessons are paused (as advice) until caught up.
  *
+ * - **Holiday Mode** (planned in Mittsu) overrides all three while away: no goal, or a small
+ *   keep-warm goal, and no suggestions.
+ *
  * None of this changes WaniKani's schedule: it only decides what Mittsu suggests for today.
  */
 data class ReviewPlan(
@@ -32,6 +35,10 @@ data class ReviewPlan(
     val suggestRecovery: Boolean,
     /** Gentle Recovery: day number since it was switched on (1 = first day). */
     val recoveryDay: Int? = null,
+    /** Holiday Mode (planned in Mittsu) is on today. */
+    val onHoliday: Boolean = false,
+    val holidayDay: Int? = null,
+    val holidayLength: Int? = null,
 ) {
     val remainingToday: Int get() = todayGoal?.let { (it - completedToday).coerceAtLeast(0) } ?: backlog
     val goalReached: Boolean get() = todayGoal != null && completedToday >= todayGoal
@@ -50,7 +57,17 @@ data class ReviewPlan(
             today: LocalDate,
             recoveryStartedOn: LocalDate? = null,
             history: List<DayCount> = emptyList(),
+            holiday: app.mittsu.holiday.HolidayPlan? = null,
         ): ReviewPlan {
+            val away = holiday?.status(today) as? app.mittsu.holiday.HolidayStatus.Away
+            if (away != null) {
+                // Away: no goal (or a small keep-warm one), no nudges, lessons best left alone.
+                return ReviewPlan(
+                    mode, holiday.keepWarm.takeIf { it > 0 }, completedToday, dueNow, null,
+                    pauseLessons = true, suggestRecovery = false,
+                    onHoliday = true, holidayDay = away.day, holidayLength = away.length,
+                )
+            }
             val suggestRecovery = mode != ReviewManagementMode.GENTLE_RECOVERY && dueNow > maxOf(3 * dailyTarget, 150)
             return when (mode) {
                 ReviewManagementMode.STANDARD -> ReviewPlan(mode, null, completedToday, dueNow, if (dueNow == 0) 0 else null, false, suggestRecovery)

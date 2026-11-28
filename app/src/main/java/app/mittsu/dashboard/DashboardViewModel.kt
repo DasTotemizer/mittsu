@@ -15,6 +15,7 @@ import app.mittsu.settings.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -29,6 +30,29 @@ class DashboardViewModel(
     private val account: AccountRepository? = null,
     private val today: () -> java.time.LocalDate = java.time.LocalDate::now,
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { handleReturnFromHoliday() }
+    }
+
+    /**
+     * First open after a holiday: switch to Gentle Recovery if the user asked for that when
+     * planning, exactly once. A week later the finished plan is cleared.
+     */
+    private suspend fun handleReturnFromHoliday() {
+        val settings = settingsRepository.settings.first()
+        val plan = settings.holiday ?: return
+        val back = plan.status(today()) as? app.mittsu.holiday.HolidayStatus.Back ?: return
+        when {
+            back.daysSince > 7 -> settingsRepository.setHoliday(null)
+            !plan.returnHandled -> {
+                if (plan.easeBackIn && settings.reviewMode != app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY) {
+                    settingsRepository.setReviewMode(app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY)
+                }
+                settingsRepository.setHoliday(plan.copy(returnHandled = true))
+            }
+        }
+    }
 
     /** One tap from the dashboard's suggestion. */
     fun switchToRecovery() {
@@ -51,9 +75,10 @@ class DashboardViewModel(
             today = today(),
             recoveryStartedOn = settings.recoveryStartedOn,
             history = summary.history,
+            holiday = settings.holiday,
         )
         DashboardUiState.Ready(
-            summary.copy(dailyTarget = plan.todayGoal ?: settings.dailyTarget, reviewMode = settings.reviewMode, plan = plan),
+            summary.copy(dailyTarget = plan.todayGoal ?: settings.dailyTarget, reviewMode = settings.reviewMode, plan = plan, holidayActive = plan.onHoliday),
             sync,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState.Loading)

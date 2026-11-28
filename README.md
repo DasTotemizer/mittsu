@@ -28,8 +28,8 @@ Built in phases (see [docs/ROADMAP.md](docs/ROADMAP.md)).
 | 4 | Real reviews submitted to WaniKani | **Done** |
 | 5 | Lessons and practice mode | **Done** |
 | 6 | Smart review management (Daily Balance, Gentle Recovery) | **Done** |
-| 7 | Holiday Mode | Next |
-| 8 | Statistics, polish, offline | |
+| 7 | Holiday Mode | **Done** |
+| 8 | Statistics, polish, offline | Next |
 
 ## Build
 

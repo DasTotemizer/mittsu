@@ -105,6 +105,19 @@
   "today", the recovery ramp, and Phase 8's history.
 - None of this changes WaniKani's schedule.
 
+## Phase 7 (done): Holiday Mode
+
+- Plan a break in Mittsu: dates (Material date range picker), an optional keep-warm goal (5, 10 or
+  20 a day, or none) and "ease back in", which switches to Gentle Recovery on the first day back.
+- While away the review plan has no goal (or the keep-warm goal), no recovery nudges, and lessons
+  are flagged as best left alone. Before leaving, a forecast counts reviews already scheduled to come
+  due by the last day, and lessons within 3 days of leaving get a warning.
+- "I'm back early" ends the holiday yesterday; a finished plan is cleared a week after the return.
+- WaniKani Vacation Mode: the screen links to https://www.wanikani.com/settings/account and shows
+  "On" only when WaniKani's account data has `current_vacation_started_at`. "I've changed it, check
+  again" re-reads the account. Mittsu never assumes it is on.
+- The plan is stored locally (DataStore, JSON); nothing is sent to WaniKani or anywhere else.
+
 ## Known limitations so far
 
 - Sample data is shown until an account is connected (labelled in the UI).
@@ -122,7 +135,7 @@
 - A lesson batch in progress is not saved if the app is closed; nothing is lost on WaniKani, the
   lessons simply stay available.
 - Practice choices are remembered only while the app is open.
-- Progress and the holiday workflow are placeholders. Practice offers quick practice only.
+- Progress is a placeholder. Practice offers quick practice only.
 - Radicals that WaniKani shows only as an image (no character) are left out of quizzes for now.
 - Portrait-only by design.
 - Fonts use the system serif and sans-serif families (no bundled font files yet).

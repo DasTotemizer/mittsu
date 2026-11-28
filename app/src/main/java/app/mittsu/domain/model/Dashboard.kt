@@ -43,7 +43,7 @@ fun DashboardSummary.dailyProgress(): DailyProgress = DailyProgress(reviewsCompl
 
 fun DashboardSummary.nextAction(): NextAction {
     val progress = dailyProgress()
-    val usesTarget = reviewMode != ReviewManagementMode.STANDARD
+    val usesTarget = plan?.let { it.todayGoal != null } ?: (reviewMode != ReviewManagementMode.STANDARD)
     return when {
         holidayActive -> NextAction.HOLIDAY
         reviewsDueNow > 0 && !(usesTarget && progress.targetReached) -> NextAction.REVIEWS
