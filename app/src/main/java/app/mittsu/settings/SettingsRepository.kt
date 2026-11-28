@@ -23,6 +23,8 @@ data class AppSettings(
     val adaptiveDifficulty: Boolean = false,
     val quizFocus: QuizFocus = QuizFocus.MIXED,
     val randomiseAnswers: Boolean = true,
+    /** The day Gentle Recovery was switched on; its daily goal ramps up from here. */
+    val recoveryStartedOn: java.time.LocalDate? = null,
 ) {
     companion object {
         const val DEFAULT_DAILY_TARGET = 50
@@ -55,6 +57,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
         val adaptive = booleanPreferencesKey("adaptive_difficulty")
         val focus = stringPreferencesKey("quiz_focus")
         val randomise = booleanPreferencesKey("randomise_answers")
+        val recoveryStart = stringPreferencesKey("recovery_started_on")
     }
 
     override val settings: Flow<AppSettings> = store.data.map { p ->
@@ -67,12 +70,22 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
             adaptiveDifficulty = p[Keys.adaptive] ?: false,
             quizFocus = p[Keys.focus].toEnum(QuizFocus.MIXED),
             randomiseAnswers = p[Keys.randomise] ?: true,
+            recoveryStartedOn = p[Keys.recoveryStart]?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() },
         )
     }
 
     override suspend fun setTheme(theme: ThemePreference) { store.edit { it[Keys.theme] = theme.name } }
     override suspend fun setDifficulty(difficulty: Difficulty) { store.edit { it[Keys.difficulty] = difficulty.name } }
-    override suspend fun setReviewMode(mode: ReviewManagementMode) { store.edit { it[Keys.reviewMode] = mode.name } }
+    override suspend fun setReviewMode(mode: ReviewManagementMode) {
+        store.edit {
+            val was = it[Keys.reviewMode]
+            it[Keys.reviewMode] = mode.name
+            // Gentle Recovery ramps up from the day it is switched on.
+            if (mode == ReviewManagementMode.GENTLE_RECOVERY) {
+                if (was != mode.name || it[Keys.recoveryStart] == null) it[Keys.recoveryStart] = java.time.LocalDate.now().toString()
+            } else it.remove(Keys.recoveryStart)
+        }
+    }
     override suspend fun setDailyTarget(target: Int) {
         store.edit { it[Keys.dailyTarget] = target.coerceIn(AppSettings.TARGET_RANGE) }
     }

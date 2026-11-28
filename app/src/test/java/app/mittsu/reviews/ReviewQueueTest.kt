@@ -57,17 +57,27 @@ class ReviewQueueTest {
         assertEquals(1, q.awaitingUpload)
     }
 
+    @Test fun gentleRecoveryPutsApprenticeFirst() {
+        val assignments = listOf(
+            ReviewTestData.assignment(1, 1, past, stage = 6),
+            ReviewTestData.assignment(2, 2, past + 10, stage = 1),
+            ReviewTestData.assignment(3, 3, past + 5, stage = 3),
+        )
+        assertEquals(listOf(1L, 3L, 2L), ReviewQueue.build(assignments, index, generator, emptySet(), now).ready.map { it.assignment.id })
+        assertEquals(listOf(2L, 3L, 1L), ReviewQueue.build(assignments, index, generator, emptySet(), now, apprenticeFirst = true).ready.map { it.assignment.id })
+    }
+
     @Test fun kanjiNeedsMeaningAndReading() {
         val q = ReviewQueue.build(listOf(ReviewTestData.assignment(1, 1, past)), index, generator, emptySet(), now)
         assertEquals(2, q.ready.single().requiredTypes.size)
     }
 
     @Test fun sessionSizeFollowsReviewMode() {
-        assertEquals(SessionSize.ALL, SessionSize.default(ReviewManagementMode.STANDARD, 50, 0, 200))
-        assertEquals(50, SessionSize.default(ReviewManagementMode.DAILY_BALANCE, 50, 0, 200))
-        assertEquals(20, SessionSize.default(ReviewManagementMode.DAILY_BALANCE, 50, 20, 200)) // 30 left
-        assertEquals(10, SessionSize.default(ReviewManagementMode.DAILY_BALANCE, 50, 50, 200)) // target met
-        assertEquals(SessionSize.ALL, SessionSize.default(ReviewManagementMode.DAILY_BALANCE, 50, 0, 12))
+        assertEquals(SessionSize.ALL, SessionSize.default(null, 0, 200))
+        assertEquals(50, SessionSize.default(50, 0, 200))
+        assertEquals(20, SessionSize.default(50, 20, 200)) // 30 left
+        assertEquals(10, SessionSize.default(50, 50, 200)) // target met
+        assertEquals(SessionSize.ALL, SessionSize.default(50, 0, 12))
         assertEquals(listOf(10, 20, SessionSize.ALL), SessionSize.options(35))
         assertEquals(listOf(SessionSize.ALL), SessionSize.options(8))
     }

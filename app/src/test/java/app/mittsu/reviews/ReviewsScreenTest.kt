@@ -30,6 +30,7 @@ class ReviewsScreenTest {
     private val ready = ReviewsUiState(
         loading = false, ready = 120, excluded = 3, sizeOptions = SessionSize.options(120), selectedSize = 20,
         completedToday = 30, dailyTarget = 50,
+        plan = app.mittsu.domain.model.ReviewPlan.compute(app.mittsu.domain.model.ReviewManagementMode.DAILY_BALANCE, 50, 30, 123, 0, java.time.LocalDate.of(2026, 11, 28)),
     )
 
     @Test fun startsTheChosenSessionSize() {
@@ -37,7 +38,7 @@ class ReviewsScreenTest {
         compose.setContent { MittsuTheme { ReviewsScreen(ready, ReviewsActions(onStart = { started = it })) } }
         compose.onNodeWithTag("ready-count").assertTextContains("120")
         compose.onNodeWithTag("size-20").assertIsSelected()
-        compose.onNodeWithText("20 left to reach today's target of 50.").assertExists()
+        compose.onNodeWithText("20 left to reach today's goal of 50.").assertExists()
         compose.onNodeWithTag("start-reviews").assertTextContains("Start 20 reviews").performClick()
         assertEquals(20, started)
     }

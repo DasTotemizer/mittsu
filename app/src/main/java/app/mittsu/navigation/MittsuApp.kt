@@ -103,6 +103,7 @@ fun MittsuApp(container: AppContainer, navController: NavHostController = rememb
                         onConnect = { navController.navigate(Routes.CONNECT) },
                         onRefresh = vm::refresh,
                         onOpenVacationSettings = { context.openExternalUrl(WaniKaniConfig.ACCOUNT_SETTINGS_URL) },
+                        onSwitchToRecovery = vm::switchToRecovery,
                     ),
                 )
             }

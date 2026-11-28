@@ -22,6 +22,10 @@ data class DashboardSummary(
     val isSampleData: Boolean,
     /** WaniKani reports Vacation Mode as on (read-only: it can only be changed on WaniKani). */
     val vacationActive: Boolean = false,
+    /** Recent days from Mittsu's own log (newest last). */
+    val history: List<DayCount> = emptyList(),
+    /** Today's plan under the chosen review mode, worked out by the ViewModel from settings. */
+    val plan: ReviewPlan? = null,
 )
 
 /** Progress towards today's target. Pure so it can be unit tested. */

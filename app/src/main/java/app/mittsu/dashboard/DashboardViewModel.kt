@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mittsu.AppContainer
 import app.mittsu.domain.model.DashboardSummary
+import app.mittsu.domain.model.ReviewPlan
 import app.mittsu.domain.model.SyncStatus
 import app.mittsu.repository.AccountRepository
 import app.mittsu.repository.DashboardRepository
@@ -24,9 +25,16 @@ sealed interface DashboardUiState {
 
 class DashboardViewModel(
     private val repository: DashboardRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val account: AccountRepository? = null,
+    private val today: () -> java.time.LocalDate = java.time.LocalDate::now,
 ) : ViewModel() {
+
+    /** One tap from the dashboard's suggestion. */
+    fun switchToRecovery() {
+        viewModelScope.launch { settingsRepository.setReviewMode(app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY) }
+    }
+
 
     /** The user's own target and review mode always come from settings, not the data source. */
     val state: StateFlow<DashboardUiState> = combine(
@@ -34,8 +42,18 @@ class DashboardViewModel(
         settingsRepository.settings,
         account?.syncStatus ?: kotlinx.coroutines.flow.flowOf(SyncStatus.Idle),
     ) { summary, settings, sync ->
+        val plan = ReviewPlan.compute(
+            mode = settings.reviewMode,
+            dailyTarget = settings.dailyTarget,
+            completedToday = summary.reviewsCompletedToday,
+            dueNow = summary.reviewsDueNow,
+            dueNext24h = summary.reviewsInNextDay,
+            today = today(),
+            recoveryStartedOn = settings.recoveryStartedOn,
+            history = summary.history,
+        )
         DashboardUiState.Ready(
-            summary.copy(dailyTarget = settings.dailyTarget, reviewMode = settings.reviewMode),
+            summary.copy(dailyTarget = plan.todayGoal ?: settings.dailyTarget, reviewMode = settings.reviewMode, plan = plan),
             sync,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState.Loading)

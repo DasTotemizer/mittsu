@@ -62,4 +62,27 @@ class DashboardScreenTest {
         compose.onNodeWithText("No reviews due").performClick()
         assertEquals(0, started)
     }
+
+    @Test fun planLineExplainsGentleRecovery() {
+        val plan = app.mittsu.domain.model.ReviewPlan.compute(
+            app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY, 50, 0, 400, 20, java.time.LocalDate.of(2026, 11, 28),
+        )
+        val line = planLine(summary.copy(reviewMode = plan.mode, plan = plan))
+        assertEquals(true, line.startsWith("Gentle Recovery, day 1: today's goal is 25"))
+        assertEquals(true, line.contains("Backlog clears in about"))
+    }
+
+    @Test fun suggestsGentleRecoveryForABigBacklog() {
+        var switched = false
+        val plan = app.mittsu.domain.model.ReviewPlan.compute(
+            app.mittsu.domain.model.ReviewManagementMode.DAILY_BALANCE, 50, 0, 400, 20, java.time.LocalDate.of(2026, 11, 28),
+        )
+        compose.setContent {
+            MittsuTheme {
+                DashboardScreen(DashboardUiState.Ready(summary.copy(isSampleData = false, reviewsDueNow = 400, plan = plan)), DashboardActions(onSwitchToRecovery = { switched = true }))
+            }
+        }
+        compose.onNodeWithText("Switch").performClick()
+        assertEquals(true, switched)
+    }
 }

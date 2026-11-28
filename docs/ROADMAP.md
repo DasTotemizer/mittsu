@@ -90,6 +90,21 @@
 - Custom practice: level range, subject types, SRS stages, weak subjects only (under 80% correct on
   WaniKani, weakest first) and session size. Practice still has no access to any write endpoint.
 
+## Phase 6 (done): smart review management
+
+- `ReviewPlan` (pure, unit tested) works out today's goal for the chosen mode:
+  - **Standard**: no goal; everything due is offered.
+  - **Daily Balance**: the daily target (10 to 150), oldest first, with an estimate of how many days
+    the backlog takes to clear (using the next 24 hours of WaniKani's schedule as the arrival rate).
+  - **Gentle Recovery**: starts at half the target and adds 5 for each day you've reviewed since
+    switching it on, up to the full target. Apprentice items are asked first.
+- Lessons are flagged "catch up first" (advice only) while the backlog exceeds the day's goal
+  (Recovery) or two days' target (Daily Balance). The dashboard suggests Gentle Recovery when
+  more than max(3 x target, 150) reviews are due.
+- A local `daily_log` table (Room v4) records reviews and lessons finished each day. It feeds
+  "today", the recovery ramp, and Phase 8's history.
+- None of this changes WaniKani's schedule.
+
 ## Known limitations so far
 
 - Sample data is shown until an account is connected (labelled in the UI).

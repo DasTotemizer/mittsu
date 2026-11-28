@@ -31,7 +31,10 @@ class FakeSettings(initial: AppSettings = AppSettings()) : SettingsRepository {
     override val settings = MutableStateFlow(initial)
     override suspend fun setTheme(theme: app.mittsu.domain.model.ThemePreference) { settings.value = settings.value.copy(theme = theme) }
     override suspend fun setDifficulty(difficulty: app.mittsu.domain.model.Difficulty) { settings.value = settings.value.copy(difficulty = difficulty) }
-    override suspend fun setReviewMode(mode: app.mittsu.domain.model.ReviewManagementMode) { settings.value = settings.value.copy(reviewMode = mode) }
+    override suspend fun setReviewMode(mode: app.mittsu.domain.model.ReviewManagementMode) {
+        settings.value = settings.value.copy(reviewMode = mode,
+            recoveryStartedOn = if (mode == app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY) java.time.LocalDate.now() else null)
+    }
     override suspend fun setDailyTarget(target: Int) { settings.value = settings.value.copy(dailyTarget = target) }
     override suspend fun setAdaptiveDifficulty(enabled: Boolean) { settings.value = settings.value.copy(adaptiveDifficulty = enabled) }
     override suspend fun setQuizFocus(focus: QuizFocus) { settings.value = settings.value.copy(quizFocus = focus) }

@@ -255,10 +255,14 @@ private fun StartCard(state: ReviewsUiState, actions: ReviewsActions, now: Insta
 }
 
 private fun targetHint(state: ReviewsUiState): String? {
-    if (state.reviewMode == ReviewManagementMode.STANDARD) return null
-    val left = state.dailyTarget - state.completedToday
-    return if (left > 0) "$left left to reach today's target of ${state.dailyTarget}."
-    else "Today's target of ${state.dailyTarget} is done. Anything more is a bonus."
+    val plan = state.plan
+    if (state.reviewMode == ReviewManagementMode.STANDARD || plan?.todayGoal == null) return null
+    val goal = plan.todayGoal
+    val left = goal - state.completedToday
+    val prefix = if (plan.mode == ReviewManagementMode.GENTLE_RECOVERY) "Gentle Recovery: " else ""
+    val order = if (plan.prioritiseApprentice) " Apprentice items come first." else ""
+    return if (left > 0) "$prefix$left left to reach today's goal of $goal.$order"
+    else "${prefix}Today's goal of $goal is done. Anything more is a bonus."
 }
 
 private fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"

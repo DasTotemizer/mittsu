@@ -88,7 +88,7 @@ class RealReviewViewModel(
         viewModelScope.launch(errors) {
             if (!account.isConnected) return@launch unavailable("Connect your WaniKani account to do real reviews.")
             prepare()
-            val queue = reviews.queue(subjects.quizIndex(), generator!!)
+            val queue = reviews.queue(subjects.quizIndex(), generator!!, apprenticeFirst = settings.reviewMode == app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY)
             val chosen = if (size == SessionSize.ALL) queue.ready else queue.ready.take(size)
             if (chosen.isEmpty()) return@launch unavailable("No reviews are ready right now.")
             val items = chosen.map { c ->

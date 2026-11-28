@@ -16,11 +16,11 @@ import androidx.room.TypeConverters
     entities = [
         UserEntity::class, SubjectEntity::class, AssignmentEntity::class,
         ReviewStatisticEntity::class, SrsSystemEntity::class, SyncStateEntity::class,
-        PendingReviewEntity::class, ActiveSessionEntity::class, PendingLessonEntity::class,
+        PendingReviewEntity::class, ActiveSessionEntity::class, PendingLessonEntity::class, DailyLogEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @TypeConverters(Converters::class)
 abstract class MittsuDatabase : RoomDatabase() {
@@ -33,6 +33,7 @@ abstract class MittsuDatabase : RoomDatabase() {
     abstract fun pendingReviews(): PendingReviewDao
     abstract fun activeSession(): ActiveSessionDao
     abstract fun pendingLessons(): PendingLessonDao
+    abstract fun dailyLog(): DailyLogDao
 
     companion object {
         fun create(context: Context): MittsuDatabase =

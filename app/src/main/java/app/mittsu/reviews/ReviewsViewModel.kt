@@ -9,6 +9,7 @@ import app.mittsu.AppContainer
 import app.mittsu.database.ReviewStatus
 import app.mittsu.domain.model.ConnectionState
 import app.mittsu.domain.model.ReviewManagementMode
+import app.mittsu.domain.model.ReviewPlan
 import app.mittsu.quiz.QuestionGenerator
 import app.mittsu.repository.AccountRepository
 import app.mittsu.repository.DashboardCalculator
@@ -45,6 +46,7 @@ data class ReviewsUiState(
     val reviewMode: ReviewManagementMode = ReviewManagementMode.DAILY_BALANCE,
     val dailyTarget: Int = 50,
     val completedToday: Int = 0,
+    val plan: ReviewPlan? = null,
 )
 
 /** The Reviews start screen: what's due, what's waiting to be sent, and a saved session. */
@@ -57,15 +59,18 @@ class ReviewsViewModel(
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
-    private data class QueueInfo(val queue: ReviewQueue, val nextReviewAt: Instant?, val loading: Boolean, val checking: Boolean)
+    private data class QueueInfo(
+        val queue: ReviewQueue, val nextReviewAt: Instant?, val loading: Boolean, val checking: Boolean,
+        val dueNow: Int = 0, val dueNext24h: Int = 0,
+    )
 
     private val queueInfo = MutableStateFlow(QueueInfo(ReviewQueue.EMPTY, null, loading = true, checking = false))
     private val chosenSize = MutableStateFlow<Int?>(null)
     private val sending = MutableStateFlow(false)
     private var subjectChars: Map<Long, String> = emptyMap()
 
-    private val local = combine(reviews.outstanding(), reviews.finishedSince(startOfToday()), reviews.hasSavedSession()) { outstanding, today, saved ->
-        Triple(outstanding, today.count { it.status != ReviewStatus.REJECTED && it.completedAt >= startOfToday() }, saved != null)
+    private val local = combine(reviews.outstanding(), reviews.history(DailyLog.today(clock(), zone).minusDays(60)), reviews.hasSavedSession()) { outstanding, history, saved ->
+        Triple(outstanding, history, saved != null)
     }
 
     val state: StateFlow<ReviewsUiState> = combine(
@@ -74,10 +79,16 @@ class ReviewsViewModel(
         settingsRepository.settings,
         account.connection,
         reviews.lastReport,
-    ) { (info, chosen, isSending), (outstanding, completedToday, saved), settings, connection, report ->
+    ) { (info, chosen, isSending), (outstanding, history, saved), settings, connection, report ->
         val user = (connection as? ConnectionState.Connected)?.user
         val ready = info.queue.ready.size
-        val default = SessionSize.default(settings.reviewMode, settings.dailyTarget, completedToday, ready)
+        val today = DailyLog.today(clock(), zone)
+        val completedToday = history.firstOrNull { it.date == today }?.reviews ?: 0
+        val plan = ReviewPlan.compute(
+            settings.reviewMode, settings.dailyTarget, completedToday, info.dueNow, info.dueNext24h,
+            today, settings.recoveryStartedOn, history,
+        )
+        val default = SessionSize.default(plan.todayGoal, completedToday, ready)
         val options = SessionSize.options(ready)
         ReviewsUiState(
             loading = info.loading,
@@ -98,8 +109,9 @@ class ReviewsViewModel(
             vacation = user?.vacationStartedAt != null,
             nextReviewAt = info.nextReviewAt,
             reviewMode = settings.reviewMode,
-            dailyTarget = settings.dailyTarget,
+            dailyTarget = plan.todayGoal ?: settings.dailyTarget,
             completedToday = completedToday,
+            plan = plan,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewsUiState())
 
@@ -122,10 +134,15 @@ class ReviewsViewModel(
         subjectChars = pool.associate { it.id to (it.characters ?: "?") }
         val queue = reviews.queue(subjects.quizIndex(), QuestionGenerator(pool))
         val now = Instant.ofEpochMilli(clock())
-        val next = reviews.assignments()
-            .filter { DashboardCalculator.isInReview(it) && it.availableAt != null && it.availableAt > now.toEpochMilli() }
-            .minOfOrNull { it.availableAt!! }?.let(Instant::ofEpochMilli)
-        queueInfo.value = QueueInfo(queue, next, loading = false, checking = checking)
+        val assignments = reviews.assignments()
+        val upcoming = assignments.filter { DashboardCalculator.isInReview(it) && it.availableAt != null && it.availableAt > now.toEpochMilli() }
+        val next = upcoming.minOfOrNull { it.availableAt!! }?.let(Instant::ofEpochMilli)
+        val dayAhead = now.plusSeconds(86_400).toEpochMilli()
+        queueInfo.value = QueueInfo(
+            queue, next, loading = false, checking = checking,
+            dueNow = queue.ready.size + queue.excluded,
+            dueNext24h = upcoming.count { it.availableAt!! <= dayAhead },
+        )
     }
 
     fun chooseSize(size: Int) { chosenSize.value = size }

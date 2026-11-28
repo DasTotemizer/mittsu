@@ -44,6 +44,8 @@ data class ReviewQueue(
             generator: QuestionGenerator,
             recorded: Set<Pair<Long, Long>>,
             now: Instant,
+            /** Gentle Recovery: Apprentice items first, as they are the closest to being forgotten. */
+            apprenticeFirst: Boolean = false,
         ): ReviewQueue {
             val due = assignments.filter { DashboardCalculator.isDueNow(it, now) }
             var notDownloaded = 0
@@ -59,7 +61,11 @@ data class ReviewQueue(
                 if (candidate.requiredTypes.all { generator.canAsk(subject, it) }) ready += candidate else cannotQuiz++
             }
             // Oldest first, so nothing waits indefinitely; then lower SRS stages, which need it most.
-            ready.sortWith(compareBy<ReviewCandidate>({ it.assignment.availableAt }, { it.assignment.srsStage }, { it.assignment.id }))
+            // Gentle Recovery puts the SRS stage first instead.
+            ready.sortWith(
+                if (apprenticeFirst) compareBy({ it.assignment.srsStage }, { it.assignment.availableAt }, { it.assignment.id })
+                else compareBy({ it.assignment.availableAt }, { it.assignment.srsStage }, { it.assignment.id }),
+            )
             return ReviewQueue(ready, notDownloaded, cannotQuiz, waiting)
         }
     }
@@ -73,14 +79,14 @@ object SessionSize {
     fun options(ready: Int): List<Int> = PRESETS.filter { it < ready } + ALL
 
     /**
-     * Standard mode offers everything. Daily Balance and Gentle Recovery suggest what's left of
-     * today's target (at least 10), so a backlog is worked through a steady amount at a time.
+     * With no daily goal (Standard) everything is offered. Otherwise suggest what's left of
+     * today's goal (at least 10), so a backlog is worked through a steady amount at a time.
      */
-    fun default(mode: ReviewManagementMode, dailyTarget: Int, completedToday: Int, ready: Int): Int {
-        if (mode == ReviewManagementMode.STANDARD) return ALL
-        val remaining = (dailyTarget - completedToday).coerceAtLeast(10)
+    fun default(todayGoal: Int?, completedToday: Int, ready: Int): Int {
+        if (todayGoal == null) return ALL
+        val remaining = (todayGoal - completedToday).coerceAtLeast(10)
         if (remaining >= ready) return ALL
-        // Pick the largest preset that fits within what's left, so the target isn't overshot.
+        // Pick the largest preset that fits within what's left, so the goal isn't overshot.
         return options(ready).filter { it != ALL && it <= remaining }.maxOrNull() ?: options(ready).first()
     }
 

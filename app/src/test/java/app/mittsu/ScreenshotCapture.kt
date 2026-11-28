@@ -100,6 +100,7 @@ class ScreenshotCapture {
     private val reviewsState = app.mittsu.reviews.ReviewsUiState(
         loading = false, ready = 64, excluded = 2, sizeOptions = app.mittsu.reviews.SessionSize.options(64), selectedSize = 20,
         completedToday = 30, dailyTarget = 50, waitingToSend = 1, hasSavedSession = false,
+        plan = app.mittsu.domain.model.ReviewPlan.compute(app.mittsu.domain.model.ReviewManagementMode.DAILY_BALANCE, 50, 30, 66, 0, java.time.LocalDate.of(2026, 11, 28)),
     )
 
     @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -144,6 +145,19 @@ class ScreenshotCapture {
         app.mittsu.quiz.PracticeScreen(
             app.mittsu.quiz.PracticeSetupState(loaded = true, filters = app.mittsu.quiz.PracticeFilters(minLevel = 3, maxLevel = 9, weakOnly = true), matching = 42, learned = 880, maxLevel = 14),
             app.mittsu.quiz.PracticeActions(),
+        )
+    }
+
+    @Test fun dashboardRecoveryLight() = shootContent("dashboard-recovery-light", ThemePreference.LIGHT) {
+        val start = java.time.LocalDate.of(2026, 11, 25)
+        val plan = app.mittsu.domain.model.ReviewPlan.compute(
+            app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY, 60, 12, 412, 35, java.time.LocalDate.of(2026, 11, 28), start,
+            listOf(app.mittsu.domain.model.DayCount(start, 30), app.mittsu.domain.model.DayCount(start.plusDays(1), 41), app.mittsu.domain.model.DayCount(start.plusDays(2), 44)),
+        )
+        DashboardScreen(
+            DashboardUiState.Ready(sample.copy(isSampleData = false, reviewsDueNow = 412, totalOutstandingReviews = 412, reviewsCompletedToday = 12,
+                dailyTarget = plan.todayGoal!!, reviewMode = plan.mode, plan = plan)),
+            DashboardActions(),
         )
     }
 }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -44,10 +45,10 @@ class ReviewRepository(
     val lastReport: StateFlow<ReviewSubmitter.Report?> = _lastReport.asStateFlow()
 
     /** Due reviews, given the downloaded subjects. [index] and [generator] come from the same pool. */
-    suspend fun queue(index: Map<Long, QuizSubject?>, generator: QuestionGenerator): ReviewQueue = withContext(Dispatchers.IO) {
+    suspend fun queue(index: Map<Long, QuizSubject?>, generator: QuestionGenerator, apprenticeFirst: Boolean = false): ReviewQueue = withContext(Dispatchers.IO) {
         val assignments = db.assignments().visible()
         val recorded = db.pendingReviews().all().map { it.assignmentId to it.availableAt }.toSet()
-        withContext(Dispatchers.Default) { ReviewQueue.build(assignments, index, generator, recorded, clock.instant()) }
+        withContext(Dispatchers.Default) { ReviewQueue.build(assignments, index, generator, recorded, clock.instant(), apprenticeFirst) }
     }
 
     suspend fun assignments() = withContext(Dispatchers.IO) { db.assignments().visible() }
@@ -71,6 +72,12 @@ class ReviewRepository(
     suspend fun sendNow(): ReviewSubmitter.Report = submitter.submitPending().also { _lastReport.value = it }
 
     suspend fun dismissRejected() = submitter.dismissRejected()
+
+    /** Recent days from Mittsu's daily log, oldest first. */
+    fun history(from: java.time.LocalDate): Flow<List<app.mittsu.domain.model.DayCount>> =
+        db.dailyLog().observeFrom(from.toString()).map { rows ->
+            rows.mapNotNull { r -> runCatching { app.mittsu.domain.model.DayCount(java.time.LocalDate.parse(r.date), r.reviews, r.lessons) }.getOrNull() }
+        }
 
     fun outstanding(): Flow<List<PendingReviewEntity>> = db.pendingReviews().observeOutstanding()
 

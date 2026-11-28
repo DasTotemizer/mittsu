@@ -56,6 +56,7 @@ import app.mittsu.BuildConfig
 import app.mittsu.domain.model.DashboardSummary
 import app.mittsu.domain.model.NextAction
 import app.mittsu.domain.model.ReviewManagementMode
+import app.mittsu.domain.model.ReviewPlan
 import app.mittsu.domain.model.SyncStatus
 import app.mittsu.domain.model.dailyProgress
 import app.mittsu.domain.model.nextAction
@@ -80,6 +81,7 @@ data class DashboardActions(
     val onConnect: () -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onOpenVacationSettings: () -> Unit = {},
+    val onSwitchToRecovery: () -> Unit = {},
 )
 
 @Composable
@@ -125,6 +127,16 @@ private fun DashboardContent(
         if (s.isSampleData) item { SampleDataNotice(actions.onConnect) }
         if (!s.isSampleData) syncNotice(sync, actions)?.let { notice -> item { notice() } }
         if (s.vacationActive) item { VacationNotice(actions.onOpenVacationSettings) }
+        if (!s.isSampleData && s.plan?.suggestRecovery == true) item {
+            NoticeRow(
+                icon = Icons.Rounded.SelfImprovement,
+                tint = MittsuTheme.colors.highlight,
+                text = "${s.reviewsDueNow} reviews are waiting. Gentle Recovery eases you back in a little more each day.",
+                action = "Switch",
+                onAction = actions.onSwitchToRecovery,
+                tag = "suggest-recovery",
+            )
+        }
         item {
             AnimatedVisibility(shown, enter = fadeIn() + slideInVertically { it / 6 }) {
                 HeroCard(s, now, actions)
@@ -277,8 +289,8 @@ private fun HeroCard(s: DashboardSummary, now: Instant, actions: DashboardAction
                     else "Your whole backlog right now",
                 )
                 if (usesTarget) {
-                    if (progress.targetReached) append(". Today's target is done, extra reviews are a bonus.")
-                    else append(". ${progress.remaining} more to reach today's target.")
+                    if (progress.targetReached) append(". Today's goal is done, extra reviews are a bonus.")
+                    else append(". ${progress.remaining} more to reach today's goal.")
                 }
             },
             style = MaterialTheme.typography.bodyMedium,
@@ -299,9 +311,10 @@ private fun HeroCard(s: DashboardSummary, now: Instant, actions: DashboardAction
             MittsuProgressBar(progress.fraction, color = if (progress.targetReached) MittsuTheme.colors.correct else real)
             Spacer(Modifier.height(6.dp))
             Text(
-                "${s.reviewMode.label} mode",
+                planLine(s),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("plan-line"),
             )
         }
 
@@ -327,6 +340,23 @@ private fun HeroCard(s: DashboardSummary, now: Instant, actions: DashboardAction
     }
 }
 
+/** One line explaining today's goal under the chosen review mode. */
+internal fun planLine(s: DashboardSummary): String {
+    val plan = s.plan ?: return "${s.reviewMode.label} mode"
+    val clear = when (val d = plan.daysToClear) {
+        null -> if (plan.backlog > 0) "At this pace new reviews arrive faster than the backlog shrinks." else null
+        0 -> null
+        1 -> "Backlog clears in about a day at this pace."
+        else -> "Backlog clears in about $d days at this pace."
+    }
+    val head = when (plan.mode) {
+        ReviewManagementMode.GENTLE_RECOVERY ->
+            "Gentle Recovery, day ${plan.recoveryDay ?: 1}: today's goal is ${plan.todayGoal}, rising by ${ReviewPlan.RECOVERY_STEP} each day you review."
+        else -> "${s.reviewMode.label} mode."
+    }
+    return listOfNotNull(head, clear).joinToString(" ")
+}
+
 @Composable
 private fun QuickStats(s: DashboardSummary, now: Instant) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -341,7 +371,11 @@ private fun ActionGrid(s: DashboardSummary, actions: DashboardActions) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ActionRow(
             title = "Start lessons",
-            subtitle = if (s.lessonsAvailable > 0) "${s.lessonsAvailable} new subjects ready" else "No lessons right now",
+            subtitle = when {
+                s.lessonsAvailable == 0 -> "No lessons right now"
+                s.plan?.pauseLessons == true -> "${s.lessonsAvailable} ready, but catching up on reviews first is suggested"
+                else -> "${s.lessonsAvailable} new subjects ready"
+            },
             icon = Icons.Rounded.School,
             accent = MittsuTheme.colors.highlight,
             onClick = actions.onStartLessons,

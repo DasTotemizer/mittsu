@@ -159,6 +159,15 @@ private fun Overview(state: LessonUiState, actions: LessonActions) {
                 }
             }
         }
+        if (state.pauseAdvice && state.available > 0) {
+            item {
+                NoticeRow(
+                    Icons.Rounded.Info, MittsuTheme.colors.highlight,
+                    "${state.reviewsDue} reviews are waiting. New lessons add more reviews in a few hours, so catching up first is suggested. You can still learn now.",
+                    null, {}, "lessons-pause-advice",
+                )
+            }
+        }
         if (state.vacation) {
             item {
                 NoticeRow(

@@ -30,6 +30,7 @@ class ReviewSubmitter(
     private val client: WaniKaniClient,
     private val db: MittsuDatabase,
     private val clock: Clock = Clock.systemUTC(),
+    private val zone: () -> java.time.ZoneId = java.time.ZoneId::systemDefault,
 ) {
     data class Report(val submitted: Int, val rejected: Int, val stillPending: Int, val error: WaniKaniError? = null) {
         val needsReconnect: Boolean get() = error is WaniKaniError.Unauthorized || error is WaniKaniError.Forbidden
@@ -50,16 +51,24 @@ class ReviewSubmitter(
         completedAt: Long,
     ): Boolean = withContext(Dispatchers.IO) {
         require(incorrectMeaning >= 0 && incorrectReading >= 0)
-        db.pendingReviews().insert(
-            PendingReviewEntity(
-                assignmentId = assignmentId,
-                subjectId = subjectId,
-                availableAt = availableAt,
-                incorrectMeaning = incorrectMeaning,
-                incorrectReading = incorrectReading,
-                completedAt = completedAt,
-            ),
-        ) != -1L
+        db.withTransaction {
+            val stored = db.pendingReviews().insert(
+                PendingReviewEntity(
+                    assignmentId = assignmentId,
+                    subjectId = subjectId,
+                    availableAt = availableAt,
+                    incorrectMeaning = incorrectMeaning,
+                    incorrectReading = incorrectReading,
+                    completedAt = completedAt,
+                ),
+            ) != -1L
+            if (stored) {
+                val day = DailyLog.dayOf(completedAt, zone())
+                db.dailyLog().ensure(app.mittsu.database.DailyLogEntity(day))
+                db.dailyLog().addReview(day, if (incorrectMeaning + incorrectReading == 0) 1 else 0, incorrectMeaning, incorrectReading)
+            }
+            stored
+        }
     }
 
     /** Sends every waiting review, oldest first. Stops at the first connection or account problem. */

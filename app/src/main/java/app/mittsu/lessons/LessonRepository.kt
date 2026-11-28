@@ -104,6 +104,18 @@ class LessonRepository(
         )
     }
 
+    /** Reviews due now and in the next 24 hours, plus recent daily history: the inputs of today's plan. */
+    suspend fun reviewLoad(nowMillis: Long, historyFrom: java.time.LocalDate): Triple<Int, Int, List<app.mittsu.domain.model.DayCount>> = withContext(Dispatchers.IO) {
+        val a = db.assignments().visible()
+        val now = java.time.Instant.ofEpochMilli(nowMillis)
+        val due = a.count { DashboardCalculator.isDueNow(it, now) }
+        val next = a.count { DashboardCalculator.isInReview(it) && it.availableAt != null && it.availableAt > nowMillis && it.availableAt <= nowMillis + 86_400_000 }
+        val history = db.dailyLog().from(historyFrom.toString()).mapNotNull { r ->
+            runCatching { app.mittsu.domain.model.DayCount(java.time.LocalDate.parse(r.date), r.reviews, r.lessons) }.getOrNull()
+        }
+        Triple(due, next, history)
+    }
+
     suspend fun recordFinished(assignmentId: Long, subjectId: Long, completedAt: Long): Boolean {
         val stored = starter.record(assignmentId, subjectId, completedAt)
         if (stored) sendSoon()
