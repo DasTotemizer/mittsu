@@ -53,7 +53,7 @@ data class ReviewsUiState(
 class ReviewsViewModel(
     private val reviews: ReviewRepository,
     private val subjects: SubjectRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val account: AccountRepository,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: ZoneId = ZoneId.systemDefault(),
@@ -132,7 +132,8 @@ class ReviewsViewModel(
     private suspend fun recount(checking: Boolean) {
         val pool = subjects.quizPool()
         subjectChars = pool.associate { it.id to (it.characters ?: "?") }
-        val queue = reviews.queue(subjects.quizIndex(), QuestionGenerator(pool))
+        val style = settingsRepository.settings.first().answerStyle
+        val queue = reviews.queue(subjects.quizIndex(), QuestionGenerator(pool), answerStyle = style)
         val now = Instant.ofEpochMilli(clock())
         val assignments = reviews.assignments()
         val upcoming = assignments.filter { DashboardCalculator.isInReview(it) && it.availableAt != null && it.availableAt > now.toEpochMilli() }

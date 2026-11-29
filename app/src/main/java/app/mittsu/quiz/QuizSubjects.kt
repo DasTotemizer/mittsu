@@ -19,6 +19,8 @@ fun SubjectEntity.toQuizSubject(): QuizSubject? {
         meanings = accepted,
         whitelistMeanings = auxiliaryMeanings.filter { it.type == "whitelist" }.map { it.meaning } +
             meanings.filterNot { it.accepted }.map { it.meaning },
+        blacklistMeanings = auxiliaryMeanings.filter { it.type == "blacklist" }.map { it.meaning },
+        typedMeanings = accepted + auxiliaryMeanings.filter { it.type == "whitelist" }.map { it.meaning },
         acceptedReadings = acceptedReadings,
         otherReadings = readings.filterNot { it.accepted }.map { it.reading },
         primaryReadingType = readings.firstOrNull { it.primary }?.type,

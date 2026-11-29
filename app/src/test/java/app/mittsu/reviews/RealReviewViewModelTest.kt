@@ -7,7 +7,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mittsu.database.MittsuDatabase
 import app.mittsu.database.ReviewStatus
 import app.mittsu.network.FakeWaniKani
+import app.mittsu.quiz.AnswerStyle
 import app.mittsu.quiz.FakeSettings
+import app.mittsu.quiz.TypedVerdict
+import app.mittsu.settings.AppSettings
 import app.mittsu.quiz.QuestionType
 import app.mittsu.quiz.QuizPhase
 import app.mittsu.repository.MemoryTokenStore
@@ -180,5 +183,82 @@ class RealReviewViewModelTest {
         vm.start(10)
         vm.awaitAsking()
         assertEquals(10, vm.state.value.totalItems)
+    }
+
+    private fun typingVm() = RealReviewViewModel(
+        repo, SubjectRepository(db), FakeSettings(AppSettings(answerStyle = AnswerStyle.ALWAYS_TYPE)), account,
+        clock = { now.toEpochMilli() }, random = Random(7),
+    )
+
+    @Test fun typedReviewsAreCheckedAndSentWithTheirMistakes() {
+        val vm = typingVm()
+        vm.start(SessionSize.ALL)
+        vm.awaitAsking()
+        var wrongReading = false
+        var guard = 0
+        while (vm.state.value.phase == QuizPhase.Asking && guard++ < 50) {
+            val q = vm.state.value.question!!
+            assertTrue(q.isTyped)
+            if (q.type == QuestionType.READING && !wrongReading) {
+                // Romaji left in a reading is sent back, not counted.
+                vm.submitTyped("kq")
+                assertEquals(TypedVerdict.NOT_KANA, vm.state.value.typedVerdict)
+                assertTrue(!vm.state.value.answered)
+                vm.submitTyped("ぬぬぬ")
+                wrongReading = true
+                assertEquals(TypedVerdict.WRONG, vm.state.value.typedVerdict)
+            } else {
+                // A small typo in a meaning still counts ("Word 1" typed as "Wrod 1").
+                val answer = if (q.type == QuestionType.READING) q.subject.primaryReading!! else q.subject.primaryMeaning.replace("Wo", "Wro")
+                vm.submitTyped(answer)
+                assertTrue(vm.state.value.answeredCorrectly)
+            }
+            vm.next()
+            vm.awaitAsking()
+        }
+        assertEquals(QuizPhase.Finished, vm.state.value.phase)
+        awaitRows(3, ReviewStatus.SUBMITTED)
+        assertEquals(1, fake.postedReviews.count { it.contains("\"incorrect_reading_answers\":1") })
+        assertTrue(fake.postedReviews.all { it.contains("\"incorrect_meaning_answers\":0") })
+    }
+
+    @Test fun guruItemsAreTypedAndApprenticeItemsAreChosenByDefault() {
+        // Item 1 is Guru (stage 5); the rest stay Apprentice (stage 4).
+        runBlocking { db.assignments().upsertAll(listOf(ReviewTestData.assignment(1001, 1, dueAt, stage = 5))) }
+        val vm = RealReviewViewModel(repo, SubjectRepository(db), FakeSettings(AppSettings()), account, clock = { now.toEpochMilli() }, random = Random(7))
+        vm.start(SessionSize.ALL)
+        vm.awaitAsking()
+        var guard = 0
+        while (vm.state.value.phase == QuizPhase.Asking && guard++ < 50) {
+            val q = vm.state.value.question!!
+            assertEquals("subject ${q.subject.id}", q.subject.id == 1L, q.isTyped)
+            if (q.isTyped) vm.submitTyped(if (q.type == QuestionType.READING) q.subject.primaryReading!! else q.subject.primaryMeaning)
+            else vm.select(q.correctIndex)
+            vm.next()
+            vm.awaitAsking()
+        }
+        awaitRows(3, ReviewStatus.SUBMITTED)
+    }
+
+    @Test fun skippingSendsNothingAndAsksTheQuestionAgainLater() {
+        val vm = vm()
+        vm.start(SessionSize.ALL)
+        vm.awaitAsking()
+        val skipped = vm.state.value.question!!
+        vm.skip()
+        runBlocking { withTimeout(5_000) { while (vm.state.value.question == skipped) delay(10) } }
+        assertEquals(0, vm.state.value.stats.answered)
+        runBlocking { delay(200) }
+        assertEquals(0, fake.postedReviews.size)
+        var seenAgain = false
+        var guard = 0
+        while (vm.state.value.phase == QuizPhase.Asking && guard++ < 50) {
+            val q = vm.state.value.question!!
+            if (q.subject.id == skipped.subject.id && q.type == skipped.type) seenAgain = true
+            vm.answer(correct = true)
+        }
+        assertTrue(seenAgain)
+        awaitRows(3, ReviewStatus.SUBMITTED)
+        assertTrue(fake.postedReviews.all { it.contains("\"incorrect_meaning_answers\":0") && it.contains("\"incorrect_reading_answers\":0") })
     }
 }

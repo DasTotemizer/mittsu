@@ -1,7 +1,14 @@
 # Mittsu 三
 
-An unofficial native Android companion for [WaniKani](https://www.wanikani.com) where every lesson and
-review question is answered by tapping one of **three** answers. No keyboard during study.
+An unofficial native Android companion for [WaniKani](https://www.wanikani.com) where new items are
+answered by tapping one of **three** answers, and better-known items by typing.
+
+By default, reviews use three choices while an item is Apprentice and switch to typing from Guru up,
+so the reviews that count most are the harder recall test. Settings → Answering can make every
+review choices or every review typed. Readings are typed in romaji and shown as kana as you go
+(UPPERCASE gives katakana), or with any Japanese keyboard. Meanings forgive small typos the way
+WaniKani does. Lessons always use three choices. Skip puts a question back for later without
+answering it; nothing is sent to WaniKani until a subject is fully answered.
 
 > Mittsu is a third-party app. It is not made by or affiliated with WaniKani or Tofugu.
 > WaniKani stays the source of truth for your account, SRS progress and review history.
@@ -30,6 +37,7 @@ Built in phases (see [docs/ROADMAP.md](docs/ROADMAP.md)).
 | 6 | Smart review management (Daily Balance, Gentle Recovery) | **Done** |
 | 7 | Holiday Mode | **Done** |
 | 8 | Statistics, polish, offline | **Done** |
+| 9 | Typed answers (romaji to kana) and Skip | **Done** |
 
 ## Build
 

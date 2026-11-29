@@ -148,6 +148,8 @@ fun MittsuApp(container: AppContainer, navController: NavHostController = rememb
                     state = state,
                     mode = realMode(),
                     onSelect = vm::select,
+                    onSubmitTyped = vm::submitTyped,
+                    onSkip = vm::skip,
                     onContinue = vm::next,
                     onFinishEarly = vm::finish,
                     onExit = navController::popBackStack,
@@ -209,6 +211,8 @@ fun MittsuApp(container: AppContainer, navController: NavHostController = rememb
                     state = state,
                     mode = practiceMode(),
                     onSelect = vm::select,
+                    onSubmitTyped = vm::submitTyped,
+                    onSkip = vm::skip,
                     onContinue = vm::next,
                     onFinishEarly = vm::finish,
                     onExit = navController::popBackStack,
@@ -267,6 +271,7 @@ fun MittsuApp(container: AppContainer, navController: NavHostController = rememb
                     onAdaptive = vm::setAdaptive,
                     onQuizFocus = vm::setQuizFocus,
                     onRandomise = vm::setRandomise,
+                    onAnswerStyle = vm::setAnswerStyle,
                     unsent = unsent,
                 )
             }

@@ -9,6 +9,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mittsu.AppContainer
 import app.mittsu.database.ReviewStatus
 import app.mittsu.quiz.AdaptiveDifficulty
+import app.mittsu.quiz.AnswerChecker
+import app.mittsu.quiz.KanaInput
+import app.mittsu.quiz.typedQuestion
 import app.mittsu.quiz.CompletedItem
 import app.mittsu.quiz.Explanation
 import app.mittsu.quiz.QuestionGenerator
@@ -88,7 +91,11 @@ class RealReviewViewModel(
         viewModelScope.launch(errors) {
             if (!account.isConnected) return@launch unavailable("Connect your WaniKani account to do real reviews.")
             prepare()
-            val queue = reviews.queue(subjects.quizIndex(), generator!!, apprenticeFirst = settings.reviewMode == app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY)
+            val queue = reviews.queue(
+                subjects.quizIndex(), generator!!,
+                apprenticeFirst = settings.reviewMode == app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY,
+                answerStyle = settings.answerStyle,
+            )
             val chosen = if (size == SessionSize.ALL) queue.ready else queue.ready.take(size)
             if (chosen.isEmpty()) return@launch unavailable("No reviews are ready right now.")
             val items = chosen.map { c ->
@@ -97,6 +104,7 @@ class RealReviewViewModel(
                     assignmentId = c.assignment.id,
                     needsMeaning = true,
                     needsReading = QuestionType.READING in c.requiredTypes,
+                    typed = c.typed,
                 )
             }
             availableAt = chosen.associate { it.assignment.id to it.assignment.availableAt!! }
@@ -164,8 +172,10 @@ class RealReviewViewModel(
         while (true) {
             val pending = s.current ?: return finishSession()
             val subject = pool[pending.subjectId]
+            val typed = s.item(pending.subjectId)?.typed == true
             val question = subject?.let {
-                withContext(Dispatchers.Default) { generator!!.generate(it, pending.type, currentDifficulty()) }
+                if (typed) typedQuestion(it, pending.type, currentDifficulty())
+                else withContext(Dispatchers.Default) { generator!!.generate(it, pending.type, currentDifficulty()) }
             }
             if (question == null || question.isSelfCheck) {
                 // Can't offer three real answers: leave this review untouched on WaniKani.
@@ -177,6 +187,7 @@ class RealReviewViewModel(
             _state.update {
                 it.copy(
                     phase = QuizPhase.Asking, question = question, selected = null, explanation = null,
+                    typedAnswer = null, typedVerdict = null, canSkip = s.canSkip,
                     questionNumber = s.stats.answered + 1, completedItems = s.completedItems, totalItems = s.totalItems,
                     difficulty = currentDifficulty(), adaptive = settings.adaptiveDifficulty, stats = s.stats,
                     excluded = excluded,
@@ -198,6 +209,43 @@ class RealReviewViewModel(
             it.copy(selected = choice, explanation = Explanation.after(question, choice), stats = s.stats, completedItems = s.completedItems)
         }
         viewModelScope.launch(errors) { persist(completed) }
+    }
+
+    /**
+     * Checks a typed answer. Answers WaniKani wouldn't count either (another reading of the
+     * kanji, romaji left in a reading) are sent back for another try and not recorded.
+     */
+    fun submitTyped(text: String) {
+        val s = session ?: return
+        val current = _state.value
+        val question = current.question ?: return
+        if (current.phase != QuizPhase.Asking || !question.isTyped || current.answered) return
+        val verdict = AnswerChecker.check(question.subject, question.type, text)
+        val shown = if (question.type == QuestionType.READING) KanaInput.convert(text.trim(), final = true) else text.trim()
+        if (!verdict.isFinal) {
+            _state.update { it.copy(typedAnswer = shown, typedVerdict = verdict) }
+            return
+        }
+        val completed = s.answer(verdict.isCorrect)
+        if (settings.adaptiveDifficulty) adaptive = adaptive.record(verdict.isCorrect)
+        _state.update {
+            it.copy(typedAnswer = shown, typedVerdict = verdict, explanation = Explanation.afterTyped(question, verdict, shown),
+                stats = s.stats, completedItems = s.completedItems)
+        }
+        viewModelScope.launch(errors) { persist(completed) }
+    }
+
+    /**
+     * Puts the current question back for later without answering. Nothing is counted or sent:
+     * the subject is only sent to WaniKani once every question has been answered.
+     */
+    fun skip() {
+        val s = session ?: return
+        val current = _state.value
+        if (current.phase != QuizPhase.Asking || current.answered || nextJob?.isActive == true) return
+        if (!s.skip()) return
+        viewModelScope.launch(errors) { persist(null) }
+        showNext()
     }
 
     /** Records a finished review (if any) and then saves the session, strictly in that order. */
