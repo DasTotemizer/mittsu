@@ -98,7 +98,14 @@ class QuizScreenTest {
 
     private val typedReading = typedQuestion(TestSubjects.ichi, QuestionType.READING, Difficulty.NORMAL)
 
+    /**
+     * The answer field is focused as soon as it shows, and a focused field's blinking cursor
+     * never lets an auto-advancing test clock go idle. These tests drive the clock by hand.
+     */
+    private fun frames() = compose.mainClock.advanceTimeBy(200)
+
     private fun showTyped(onSubmit: (String) -> Unit, onSkip: (() -> Unit)? = null) {
+        compose.mainClock.autoAdvance = false
         var state by mutableStateOf(QuizUiState(phase = QuizPhase.Asking, question = typedReading, questionNumber = 1, totalItems = 10, canSkip = true))
         compose.setContent {
             MittsuTheme {
@@ -111,6 +118,7 @@ class QuizScreenTest {
                     onSkip = onSkip)
             }
         }
+        frames()
     }
 
     @Test fun typedReadingShowsRomajiAsKanaAndChecksIt() {
@@ -119,8 +127,10 @@ class QuizScreenTest {
         compose.onNodeWithTag("quiz-type").assertTextEquals("Type the reading")
         compose.onNodeWithTag("answer-0").assertDoesNotExist()
         compose.onNodeWithTag("typed-answer").performTextInput("ichi")
+        frames()
         compose.onNodeWithText("いち").assertExists()
-        compose.onNodeWithTag("typed-submit").performScrollTo().performClick()
+        compose.onNodeWithTag("typed-submit").performClick()
+        frames()
         assertEquals("ichi", submitted)
         compose.onNodeWithTag("feedback-title").assertTextEquals("Correct")
     }
@@ -128,7 +138,9 @@ class QuizScreenTest {
     @Test fun anotherReadingAsksAgainWithAHint() {
         showTyped({})
         compose.onNodeWithTag("typed-answer").performTextInput("hito")
-        compose.onNodeWithTag("typed-submit").performScrollTo().performClick()
+        frames()
+        compose.onNodeWithTag("typed-submit").performClick()
+        frames()
         compose.onNodeWithTag("typed-hint").assertExists()
         compose.onNodeWithTag("feedback").assertDoesNotExist()
     }
@@ -137,6 +149,7 @@ class QuizScreenTest {
         var skips = 0
         showTyped({}, onSkip = { skips++ })
         compose.onNodeWithTag("skip").performClick()
+        frames()
         assertEquals(1, skips)
     }
 }
