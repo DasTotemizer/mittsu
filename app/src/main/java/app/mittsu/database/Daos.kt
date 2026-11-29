@@ -101,3 +101,14 @@ interface PendingLessonDao {
     suspend fun markAttemptFailed(id: Long, message: String)
     @Query("UPDATE pending_lesson_starts SET visible = 0 WHERE status = 'REJECTED'") suspend fun dismissRejected()
 }
+
+@Dao
+interface DailyLogDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun ensure(day: DailyLogEntity)
+    @Query("UPDATE daily_log SET reviews = reviews + 1, reviewsPerfect = reviewsPerfect + :perfect, meaningIncorrect = meaningIncorrect + :meaning, readingIncorrect = readingIncorrect + :reading WHERE date = :date")
+    suspend fun addReview(date: String, perfect: Int, meaning: Int, reading: Int)
+    @Query("UPDATE daily_log SET lessons = lessons + 1 WHERE date = :date") suspend fun addLesson(date: String)
+    @Query("SELECT * FROM daily_log WHERE date >= :from ORDER BY date") fun observeFrom(from: String): Flow<List<DailyLogEntity>>
+    @Query("SELECT * FROM daily_log WHERE date >= :from ORDER BY date") suspend fun from(from: String): List<DailyLogEntity>
+    @Query("SELECT * FROM daily_log ORDER BY date") fun observeAll(): Flow<List<DailyLogEntity>>
+}

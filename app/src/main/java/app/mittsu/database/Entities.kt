@@ -162,3 +162,19 @@ data class PendingLessonEntity(
     val message: String? = null,
     val visible: Boolean = true,
 )
+
+/**
+ * What was done in Mittsu on one local calendar day. WaniKani's API no longer lists past
+ * reviews, so daily targets, Gentle Recovery and history all come from this log.
+ */
+@Entity(tableName = "daily_log")
+data class DailyLogEntity(
+    /** Local date, ISO format (2026-11-28). */
+    @PrimaryKey val date: String,
+    val reviews: Int = 0,
+    /** Reviews where every answer was right first time. */
+    val reviewsPerfect: Int = 0,
+    val meaningIncorrect: Int = 0,
+    val readingIncorrect: Int = 0,
+    val lessons: Int = 0,
+)

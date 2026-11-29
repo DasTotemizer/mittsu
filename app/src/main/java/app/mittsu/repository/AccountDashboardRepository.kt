@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.flow
 import java.time.Clock
 import java.time.Duration
 import java.time.ZoneId
+import java.time.LocalDate
+import app.mittsu.domain.model.DayCount
 
 /**
  * Shows the real account once connected, and clearly labelled sample data before that.
@@ -40,25 +42,29 @@ class AccountDashboardRepository(
         when (state) {
             ConnectionState.Disconnected -> sample.summary()
             is ConnectionState.Connected -> combine(
-                db.users().observe().filterNotNull(),
-                db.assignments().observeVisible(),
-                db.reviewStatistics().observeVisible(),
+                combine(db.users().observe().filterNotNull(), db.assignments().observeVisible(), db.reviewStatistics().observeVisible(), ::Triple),
                 db.pendingReviews().observeSince(clock.millis() - Duration.ofDays(2).toMillis()),
+                db.dailyLog().observeFrom(LocalDate.now(clock.withZone(zone())).minusDays(HISTORY_DAYS).toString()),
                 ticker,
-            ) { user, assignments, stats, finished, now ->
-                val midnight = now.atZone(zone()).toLocalDate().atStartOfDay(zone()).toInstant().toEpochMilli()
+            ) { (user, assignments, stats), finished, log, now ->
+                val today = now.atZone(zone()).toLocalDate()
+                val history = log.mapNotNull { row ->
+                    runCatching { DayCount(LocalDate.parse(row.date), row.reviews, row.lessons) }.getOrNull()
+                }
                 // WaniKani's API no longer lists past reviews, so "today" counts reviews done in Mittsu.
-                val today = finished.count { it.status != ReviewStatus.REJECTED && it.completedAt >= midnight }
+                val completedToday = history.firstOrNull { it.date == today }?.reviews ?: 0
                 // Reviews finished here but not yet sent are no longer due from the user's point of view.
                 val waiting = finished.filter { it.status == ReviewStatus.PENDING }.map { it.assignmentId }.toSet()
                 // Target and mode are overlaid from settings by the ViewModel.
                 DashboardCalculator.summarise(
                     user, assignments.filterNot { it.id in waiting }, stats, now, 50, ReviewManagementMode.DAILY_BALANCE,
-                    reviewsCompletedToday = today,
-                )
+                    reviewsCompletedToday = completedToday,
+                ).copy(history = history)
             }
         }
     }
+
+    private companion object { const val HISTORY_DAYS = 60L }
 
     override suspend fun refresh() {
         if (account.isConnected) account.sync(force = true) else sample.refresh()

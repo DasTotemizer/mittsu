@@ -19,8 +19,8 @@ android {
         applicationId = appId
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0-phase5"
+        versionCode = 7
+        versionName = "0.7.0-phase7"
 
         resValue("string", "app_name", appName)
         buildConfigField("String", "APP_NAME", "\"$appName\"")

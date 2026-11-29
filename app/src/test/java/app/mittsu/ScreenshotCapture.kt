@@ -100,6 +100,7 @@ class ScreenshotCapture {
     private val reviewsState = app.mittsu.reviews.ReviewsUiState(
         loading = false, ready = 64, excluded = 2, sizeOptions = app.mittsu.reviews.SessionSize.options(64), selectedSize = 20,
         completedToday = 30, dailyTarget = 50, waitingToSend = 1, hasSavedSession = false,
+        plan = app.mittsu.domain.model.ReviewPlan.compute(app.mittsu.domain.model.ReviewManagementMode.DAILY_BALANCE, 50, 30, 66, 0, java.time.LocalDate.of(2026, 11, 28)),
     )
 
     @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -144,6 +145,40 @@ class ScreenshotCapture {
         app.mittsu.quiz.PracticeScreen(
             app.mittsu.quiz.PracticeSetupState(loaded = true, filters = app.mittsu.quiz.PracticeFilters(minLevel = 3, maxLevel = 9, weakOnly = true), matching = 42, learned = 880, maxLevel = 14),
             app.mittsu.quiz.PracticeActions(),
+        )
+    }
+
+    @Test fun dashboardRecoveryLight() = shootContent("dashboard-recovery-light", ThemePreference.LIGHT) {
+        val start = java.time.LocalDate.of(2026, 11, 25)
+        val plan = app.mittsu.domain.model.ReviewPlan.compute(
+            app.mittsu.domain.model.ReviewManagementMode.GENTLE_RECOVERY, 60, 12, 412, 35, java.time.LocalDate.of(2026, 11, 28), start,
+            listOf(app.mittsu.domain.model.DayCount(start, 30), app.mittsu.domain.model.DayCount(start.plusDays(1), 41), app.mittsu.domain.model.DayCount(start.plusDays(2), 44)),
+        )
+        DashboardScreen(
+            DashboardUiState.Ready(sample.copy(isSampleData = false, reviewsDueNow = 412, totalOutstandingReviews = 412, reviewsCompletedToday = 12,
+                dailyTarget = plan.todayGoal!!, reviewMode = plan.mode, plan = plan)),
+            DashboardActions(),
+        )
+    }
+
+    @Test fun holidayLight() = shootContent("holiday-light", ThemePreference.LIGHT) {
+        val today = java.time.LocalDate.of(2026, 11, 28)
+        val plan = app.mittsu.holiday.HolidayPlan.of(today.plusDays(22), today.plusDays(31), keepWarm = 5)
+        app.mittsu.holiday.HolidayScreen(
+            app.mittsu.holiday.HolidayUiState(today = today, connected = true, saved = plan, status = plan.status(today),
+                draft = app.mittsu.holiday.HolidayDraft(plan.startDate, plan.endDate, 5, true), reviewsWaitingOnReturn = 186),
+            app.mittsu.holiday.HolidayActions(),
+        )
+    }
+
+    @Test fun holidayAwayDark() = shootContent("holiday-away-dark", ThemePreference.DARK) {
+        val today = java.time.LocalDate.of(2026, 11, 28)
+        val plan = app.mittsu.holiday.HolidayPlan.of(today.minusDays(3), today.plusDays(6))
+        app.mittsu.holiday.HolidayScreen(
+            app.mittsu.holiday.HolidayUiState(today = today, connected = true, saved = plan, status = plan.status(today),
+                draft = app.mittsu.holiday.HolidayDraft(plan.startDate, plan.endDate, 0, true), reviewsWaitingOnReturn = 240,
+                vacationSince = java.time.Instant.parse("2026-11-25T08:00:00Z")),
+            app.mittsu.holiday.HolidayActions(),
         )
     }
 }

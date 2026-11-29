@@ -55,6 +55,9 @@ data class LessonUiState(
     val refused: List<String> = emptyList(),
     val vacation: Boolean = false,
     val message: String? = null,
+    /** Today's review plan suggests catching up before new lessons (advice only). */
+    val pauseAdvice: Boolean = false,
+    val reviewsDue: Int = 0,
 ) {
     val card: LessonCard? get() = batch.getOrNull(cardIndex)
 
@@ -134,10 +137,17 @@ class LessonViewModel(
         generator = gen
         queue = lessons.queue(gen)
         val user = (account.connection.first() as? ConnectionState.Connected)?.user
+        val today = java.time.Instant.ofEpochMilli(clock()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val (due, next24h, history) = lessons.reviewLoad(clock(), today.minusDays(60))
+        val plan = app.mittsu.domain.model.ReviewPlan.compute(
+            settings.reviewMode, settings.dailyTarget, history.firstOrNull { it.date == today }?.reviews ?: 0,
+            due, next24h, today, settings.recoveryStartedOn, history, settings.holiday,
+        )
         _state.update {
             // A background refresh must never pull the user out of cards or a quiz they've started.
             val step = if (it.step == LessonStep.LOADING || it.step == LessonStep.OVERVIEW) LessonStep.OVERVIEW else it.step
-            it.copy(step = step, available = queue.ready.size, excluded = queue.excluded, vacation = user?.vacationStartedAt != null)
+            it.copy(step = step, available = queue.ready.size, excluded = queue.excluded, vacation = user?.vacationStartedAt != null,
+                pauseAdvice = plan.pauseLessons, reviewsDue = due)
         }
     }
 

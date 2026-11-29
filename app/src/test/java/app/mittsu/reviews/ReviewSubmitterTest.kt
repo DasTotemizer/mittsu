@@ -55,6 +55,11 @@ class ReviewSubmitterTest {
 
     @Test fun sendsOneReviewWithTheRightCountsAndCompletionTime() = runBlocking {
         assertTrue(record(meaning = 2, reading = 1))
+        // The daily log counts it once, on the day it was finished.
+        val day = db.dailyLog().from("2026-01-01").single()
+        assertEquals(1, day.reviews)
+        assertEquals(0, day.reviewsPerfect)
+        assertEquals(2, day.meaningIncorrect)
         val report = submitter.submitPending()
         assertEquals(1, report.submitted)
         assertEquals(0, report.stillPending)
@@ -77,6 +82,7 @@ class ReviewSubmitterTest {
         assertTrue(record())
         assertFalse(record())
         assertFalse(record(meaning = 3))
+        assertEquals(1, db.dailyLog().from("2026-01-01").single().reviews)
         submitter.submitPending()
         assertEquals(1, rows().size)
         assertEquals(1, fake.postedReviews.size)

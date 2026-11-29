@@ -1,6 +1,7 @@
 package app.mittsu.lessons
 
 import android.util.Log
+import androidx.room.withTransaction
 import app.mittsu.database.MittsuDatabase
 import app.mittsu.database.PendingLessonEntity
 import app.mittsu.database.ReviewStatus
@@ -23,6 +24,7 @@ class LessonStarter(
     private val client: WaniKaniClient,
     private val db: MittsuDatabase,
     private val clock: Clock = Clock.systemUTC(),
+    private val zone: () -> java.time.ZoneId = java.time.ZoneId::systemDefault,
 ) {
     data class Report(val started: Int, val rejected: Int, val stillPending: Int, val error: WaniKaniError? = null) {
         val needsReconnect: Boolean get() = error is WaniKaniError.Unauthorized || error is WaniKaniError.Forbidden
@@ -32,7 +34,15 @@ class LessonStarter(
 
     /** Saves a finished lesson. Returns false if it was already recorded. */
     suspend fun record(assignmentId: Long, subjectId: Long, completedAt: Long): Boolean = withContext(Dispatchers.IO) {
-        db.pendingLessons().insert(PendingLessonEntity(assignmentId, subjectId, completedAt)) != -1L
+        db.withTransaction {
+            val stored = db.pendingLessons().insert(PendingLessonEntity(assignmentId, subjectId, completedAt)) != -1L
+            if (stored) {
+                val day = app.mittsu.reviews.DailyLog.dayOf(completedAt, zone())
+                db.dailyLog().ensure(app.mittsu.database.DailyLogEntity(day))
+                db.dailyLog().addLesson(day)
+            }
+            stored
+        }
     }
 
     suspend fun submitPending(): Report = withContext(Dispatchers.IO) {

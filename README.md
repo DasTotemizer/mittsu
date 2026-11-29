@@ -27,9 +27,9 @@ Built in phases (see [docs/ROADMAP.md](docs/ROADMAP.md)).
 | 3 | Three-answer quiz engine and difficulty | **Done** |
 | 4 | Real reviews submitted to WaniKani | **Done** |
 | 5 | Lessons and practice mode | **Done** |
-| 6 | Smart review management (Daily Balance, Gentle Recovery) | Next |
-| 7 | Holiday Mode | |
-| 8 | Statistics, polish, offline | |
+| 6 | Smart review management (Daily Balance, Gentle Recovery) | **Done** |
+| 7 | Holiday Mode | **Done** |
+| 8 | Statistics, polish, offline | Next |
 
 ## Build
 
