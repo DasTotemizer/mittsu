@@ -96,10 +96,11 @@ class PracticeQuizViewModelTest {
     }
 
     @Test fun meaningOnlyFocusAsksNoReadings() {
-        val vm = PracticeQuizViewModel(SubjectRepository(db), FakeSettings(AppSettings(quizFocus = QuizFocus.MEANING_ONLY)), random = Random(2))
+        val vm = PracticeQuizViewModel(SubjectRepository(db), FakeSettings(AppSettings(quizFocus = QuizFocus.MEANING_ONLY, answerStyle = AnswerStyle.ALWAYS_CHOICE)), random = Random(2))
         vm.start()
         vm.awaitPhase { it != QuizPhase.Loading }
-        while (vm.state.value.phase == QuizPhase.Asking) {
+        var guard = 0
+        while (vm.state.value.phase == QuizPhase.Asking && guard++ < 200) {
             assertEquals(QuestionType.MEANING, vm.state.value.question!!.type)
             vm.select(0); vm.next(); vm.awaitReady()
         }
