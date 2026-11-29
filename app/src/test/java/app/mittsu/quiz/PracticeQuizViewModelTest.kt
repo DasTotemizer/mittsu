@@ -124,7 +124,7 @@ class PracticeQuizViewModelTest {
             assertTrue(q.isTyped)
             assertTrue(q.options.isEmpty())
             if (!sawWrong) {
-                vm.submitTyped("zzzzzz")
+                vm.submitTyped(if (q.type == QuestionType.READING) "ぬぬぬ" else "zzzzzz")
                 sawWrong = true
                 assertEquals(TypedVerdict.WRONG, vm.state.value.typedVerdict)
                 assertTrue(vm.state.value.answered)

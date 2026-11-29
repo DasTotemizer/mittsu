@@ -119,4 +119,10 @@ tasks.withType<Test>().configureEach {
     // Robolectric fetches its Android framework jars at runtime; use Google's Central mirror.
     systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
     providers.gradleProperty("mittsu.screenshots").orNull?.let { systemProperty("mittsu.screenshots", it) }
+    // A stuck test should fail the build with its name in the log, not hold CI for hours.
+    timeout.set(java.time.Duration.ofMinutes(15))
+    testLogging {
+        events("started", "failed", "skipped")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
