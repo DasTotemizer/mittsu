@@ -141,7 +141,7 @@ class QuizScreenTest {
         frames()
         compose.onNodeWithTag("typed-submit").performClick()
         frames()
-        compose.onNodeWithTag("typed-hint").assertExists()
+        compose.onNodeWithTag("typed-hint", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("feedback").assertDoesNotExist()
     }
 
