@@ -61,14 +61,26 @@ fun SettingsScreen(
     onAdaptive: (Boolean) -> Unit = {},
     onQuizFocus: (QuizFocus) -> Unit = {},
     onRandomise: (Boolean) -> Unit = {},
+    /** Reviews and lessons finished here but not yet accepted by WaniKani. */
+    unsent: Int = 0,
 ) {
     var confirmDisconnect by remember { mutableStateOf(false) }
     if (confirmDisconnect) {
         AlertDialog(
             onDismissRequest = { confirmDisconnect = false },
             title = { Text("Disconnect WaniKani?") },
-            text = { Text("This removes your token and the cached WaniKani data from this phone. Your WaniKani account and progress are not affected.") },
-            confirmButton = { TextButton(onClick = { confirmDisconnect = false; onDisconnect() }) { Text("Disconnect") } },
+            text = {
+                Text(
+                    (if (unsent > 0) "$unsent ${if (unsent == 1) "answer hasn't" else "answers haven't"} reached WaniKani yet and will be lost. Connect to the internet and wait for them to send first, or disconnect anyway.\n\n" else "") +
+                        "This removes your token and the cached WaniKani data from this phone. Your WaniKani account and progress are not affected.",
+                    modifier = Modifier.testTag("disconnect-message"),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmDisconnect = false; onDisconnect() }, modifier = Modifier.testTag("confirm-disconnect")) {
+                    Text(if (unsent > 0) "Disconnect anyway" else "Disconnect")
+                }
+            },
             dismissButton = { TextButton(onClick = { confirmDisconnect = false }) { Text("Cancel") } },
         )
     }

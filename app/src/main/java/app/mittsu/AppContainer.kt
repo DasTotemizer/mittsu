@@ -34,8 +34,12 @@ interface AppContainer {
     /** The only path to PUT /assignments/{id}/start. */
     val lessonStarter: LessonStarter
     val lessonRepository: LessonRepository
-    /** The custom practice choices, kept while the app is open. */
+    /** The custom practice choices, remembered between launches. */
     val practiceFilters: kotlinx.coroutines.flow.MutableStateFlow<app.mittsu.quiz.PracticeFilters>
+    val progressRepository: app.mittsu.stats.ProgressRepository
+    val networkMonitor: app.mittsu.data.NetworkMonitor
+    /** Long-lived work that outlives any screen (saving choices, syncing on reconnect). */
+    val appScope: kotlinx.coroutines.CoroutineScope
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -53,5 +57,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val reviewRepository: ReviewRepository = ReviewRepository(database, reviewSubmitter, uploadScheduler)
     override val lessonStarter: LessonStarter = LessonStarter(client, database)
     override val lessonRepository: LessonRepository = LessonRepository(database, lessonStarter, uploadScheduler)
-    override val practiceFilters = kotlinx.coroutines.flow.MutableStateFlow(app.mittsu.quiz.PracticeFilters())
+    override val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    override val practiceFilters = app.mittsu.settings.PracticeFiltersStore(context, appScope).filters
+    override val progressRepository = app.mittsu.stats.ProgressRepository(database)
+    override val networkMonitor: app.mittsu.data.NetworkMonitor = app.mittsu.data.ConnectivityNetworkMonitor(context)
 }
