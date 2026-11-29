@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import app.mittsu.domain.model.Difficulty
 import app.mittsu.domain.model.ReviewManagementMode
 import app.mittsu.domain.model.ThemePreference
+import app.mittsu.quiz.AnswerStyle
 import app.mittsu.quiz.QuizFocus
 import app.mittsu.holiday.HolidayPlan
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,8 @@ data class AppSettings(
     val adaptiveDifficulty: Boolean = false,
     val quizFocus: QuizFocus = QuizFocus.MIXED,
     val randomiseAnswers: Boolean = true,
+    /** Choices or typing in reviews and practice. Lessons always use choices. */
+    val answerStyle: AnswerStyle = AnswerStyle.BY_STAGE,
     /** The day Gentle Recovery was switched on; its daily goal ramps up from here. */
     val recoveryStartedOn: java.time.LocalDate? = null,
     /** Holiday Mode, planned in Mittsu. Separate from WaniKani's own Vacation Mode. */
@@ -44,6 +47,7 @@ interface SettingsRepository {
     suspend fun setAdaptiveDifficulty(enabled: Boolean)
     suspend fun setQuizFocus(focus: QuizFocus)
     suspend fun setRandomiseAnswers(enabled: Boolean)
+    suspend fun setAnswerStyle(style: AnswerStyle)
     suspend fun setHoliday(plan: HolidayPlan?)
 }
 
@@ -61,6 +65,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
         val adaptive = booleanPreferencesKey("adaptive_difficulty")
         val focus = stringPreferencesKey("quiz_focus")
         val randomise = booleanPreferencesKey("randomise_answers")
+        val answerStyle = stringPreferencesKey("answer_style")
         val recoveryStart = stringPreferencesKey("recovery_started_on")
         val holiday = stringPreferencesKey("holiday_plan")
     }
@@ -75,6 +80,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
             adaptiveDifficulty = p[Keys.adaptive] ?: false,
             quizFocus = p[Keys.focus].toEnum(QuizFocus.MIXED),
             randomiseAnswers = p[Keys.randomise] ?: true,
+            answerStyle = p[Keys.answerStyle].toEnum(AnswerStyle.BY_STAGE),
             holiday = p[Keys.holiday]?.let(HolidayPlan::decode),
             recoveryStartedOn = p[Keys.recoveryStart]?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() },
         )
@@ -98,6 +104,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
     override suspend fun setAdaptiveDifficulty(enabled: Boolean) { store.edit { it[Keys.adaptive] = enabled } }
     override suspend fun setQuizFocus(focus: QuizFocus) { store.edit { it[Keys.focus] = focus.name } }
     override suspend fun setRandomiseAnswers(enabled: Boolean) { store.edit { it[Keys.randomise] = enabled } }
+    override suspend fun setAnswerStyle(style: AnswerStyle) { store.edit { it[Keys.answerStyle] = style.name } }
     override suspend fun setHoliday(plan: HolidayPlan?) {
         store.edit { if (plan == null) it.remove(Keys.holiday) else it[Keys.holiday] = plan.encode() }
     }

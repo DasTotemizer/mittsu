@@ -38,6 +38,7 @@ import app.mittsu.domain.model.Difficulty
 import app.mittsu.domain.model.SyncStatus
 import app.mittsu.domain.model.ReviewManagementMode
 import app.mittsu.domain.model.ThemePreference
+import app.mittsu.quiz.AnswerStyle
 import app.mittsu.quiz.QuizFocus
 import app.mittsu.ui.components.Kicker
 import app.mittsu.ui.components.MittsuCard
@@ -61,6 +62,7 @@ fun SettingsScreen(
     onAdaptive: (Boolean) -> Unit = {},
     onQuizFocus: (QuizFocus) -> Unit = {},
     onRandomise: (Boolean) -> Unit = {},
+    onAnswerStyle: (AnswerStyle) -> Unit = {},
     /** Reviews and lessons finished here but not yet accepted by WaniKani. */
     unsent: Int = 0,
 ) {
@@ -103,11 +105,25 @@ fun SettingsScreen(
         }
 
         item {
+            Section("Answering") {
+                Segmented(AnswerStyle.entries, settings.answerStyle, { it.shortLabel }, onAnswerStyle)
+                Spacer(Modifier.height(8.dp))
+                Text(settings.answerStyle.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("answer-style-description"))
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Applies to reviews and practice. Lessons always use three choices. Readings are typed in romaji and turn into kana as you go, or use a Japanese keyboard.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        item {
             Section("Review difficulty") {
                 Segmented(Difficulty.entries, settings.difficulty, { it.label }, onDifficulty)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Difficulty only changes which three answers you see. It never affects WaniKani scoring.",
+                    "Difficulty only changes which three answers you see (typed questions aren't affected). It never affects WaniKani scoring.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

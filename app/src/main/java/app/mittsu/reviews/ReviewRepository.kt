@@ -45,10 +45,15 @@ class ReviewRepository(
     val lastReport: StateFlow<ReviewSubmitter.Report?> = _lastReport.asStateFlow()
 
     /** Due reviews, given the downloaded subjects. [index] and [generator] come from the same pool. */
-    suspend fun queue(index: Map<Long, QuizSubject?>, generator: QuestionGenerator, apprenticeFirst: Boolean = false): ReviewQueue = withContext(Dispatchers.IO) {
+    suspend fun queue(
+        index: Map<Long, QuizSubject?>,
+        generator: QuestionGenerator,
+        apprenticeFirst: Boolean = false,
+        answerStyle: app.mittsu.quiz.AnswerStyle = app.mittsu.quiz.AnswerStyle.ALWAYS_CHOICE,
+    ): ReviewQueue = withContext(Dispatchers.IO) {
         val assignments = db.assignments().visible()
         val recorded = db.pendingReviews().all().map { it.assignmentId to it.availableAt }.toSet()
-        withContext(Dispatchers.Default) { ReviewQueue.build(assignments, index, generator, recorded, clock.instant(), apprenticeFirst) }
+        withContext(Dispatchers.Default) { ReviewQueue.build(assignments, index, generator, recorded, clock.instant(), apprenticeFirst, answerStyle) }
     }
 
     suspend fun assignments() = withContext(Dispatchers.IO) { db.assignments().visible() }

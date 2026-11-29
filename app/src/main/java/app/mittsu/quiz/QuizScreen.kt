@@ -42,6 +42,27 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +107,9 @@ fun QuizScreen(
     onExit: () -> Unit,
     onRestart: () -> Unit,
     onRetrySending: () -> Unit = {},
+    onSubmitTyped: (String) -> Unit = {},
+    /** Shown as a Skip button when given (reviews and practice, not lessons). */
+    onSkip: (() -> Unit)? = null,
 ) {
     when (val phase = state.phase) {
         QuizPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = mode.accent) }
@@ -98,15 +122,23 @@ fun QuizScreen(
             Spacer(Modifier.height(16.dp))
             OutlinedButton(onClick = onExit) { Text("Back") }
         }
-        QuizPhase.Asking -> AskingContent(state, mode, onSelect, onContinue, onFinishEarly)
+        QuizPhase.Asking -> AskingContent(state, mode, onSelect, onContinue, onFinishEarly, onSubmitTyped, onSkip)
         QuizPhase.Finished -> SummaryContent(state, mode, onExit, onRestart, onRetrySending)
     }
 }
 
 @Composable
-private fun AskingContent(state: QuizUiState, mode: QuizMode, onSelect: (Int) -> Unit, onContinue: () -> Unit, onFinishEarly: () -> Unit) {
+private fun AskingContent(
+    state: QuizUiState,
+    mode: QuizMode,
+    onSelect: (Int) -> Unit,
+    onContinue: () -> Unit,
+    onFinishEarly: () -> Unit,
+    onSubmitTyped: (String) -> Unit,
+    onSkip: (() -> Unit)?,
+) {
     val q = state.question ?: return
-    Column(Modifier.fillMaxSize().testTag("quiz")) {
+    Column(Modifier.fillMaxSize().imePadding().testTag("quiz")) {
         // Header: exit, mode, progress
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onFinishEarly) { Icon(Icons.Rounded.Close, contentDescription = "End session") }
@@ -118,7 +150,17 @@ private fun AskingContent(state: QuizUiState, mode: QuizMode, onSelect: (Int) ->
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("quiz-difficulty"),
             )
-            Spacer(Modifier.width(12.dp))
+            if (onSkip != null) {
+                TextButton(
+                    onClick = onSkip,
+                    enabled = state.canSkip && !state.answered,
+                    modifier = Modifier.testTag("skip"),
+                ) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Skip")
+                }
+            } else Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.padding(horizontal = 20.dp)) {
             MittsuProgressBar(state.progress, color = mode.accent, height = 6.dp)
@@ -139,6 +181,7 @@ private fun AskingContent(state: QuizUiState, mode: QuizMode, onSelect: (Int) ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
                 PromptCard(question, mode)
                 Spacer(Modifier.height(18.dp))
+                if (question.isTyped) TypedAnswerField(state, question, mode, onSubmitTyped, onContinue)
                 question.options.forEachIndexed { i, option ->
                     AnswerCard(
                         index = i,
@@ -194,7 +237,12 @@ private fun PromptCard(q: Question, mode: QuizMode) {
             horizontalArrangement = Arrangement.Center,
         ) {
             Text(
-                if (isReading) "Choose the reading" else "Choose the meaning",
+                when {
+                    q.isTyped && isReading -> "Type the reading"
+                    q.isTyped -> "Type the meaning"
+                    isReading -> "Choose the reading"
+                    else -> "Choose the meaning"
+                },
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isReading) MaterialTheme.colorScheme.background else mode.accent,
                 modifier = Modifier.testTag("quiz-type"),
@@ -208,6 +256,108 @@ private fun PromptCard(q: Question, mode: QuizMode) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/**
+ * The answer box for typed questions. For readings, the romaji stays as typed underneath and is
+ * only *shown* as kana, so the phone's keyboard (and its own word suggestions) never get confused
+ * by text changing under them. Kana from a Japanese keyboard is shown as is.
+ */
+@Composable
+private fun TypedAnswerField(state: QuizUiState, q: Question, mode: QuizMode, onSubmit: (String) -> Unit, onContinue: () -> Unit) {
+    val isReading = q.type == QuestionType.READING
+    var value by remember(q) { mutableStateOf(TextFieldValue("")) }
+    val focus = remember { FocusRequester() }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(q) { runCatching { focus.requestFocus() } }
+    val answered = state.answered
+    val verdict = state.typedVerdict
+    val hint = verdict?.retryHint
+    LaunchedEffect(verdict) {
+        if (verdict != null && verdict.isFinal) {
+            haptics.performHapticFeedback(if (verdict.isCorrect) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+        }
+    }
+    val colors = MittsuTheme.colors
+    val container = when {
+        !answered -> MaterialTheme.colorScheme.surfaceContainer
+        verdict?.isCorrect == true -> colors.correctContainer
+        else -> colors.incorrectContainer
+    }
+    val accent = when {
+        !answered -> mode.accent
+        verdict?.isCorrect == true -> colors.correct
+        else -> colors.incorrect
+    }
+    val bg by animateColorAsState(container, tween(250), label = "typedBg")
+    val submit = {
+        if (answered) onContinue() else if (value.text.isNotBlank()) onSubmit(value.text)
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = { if (!answered) value = it },
+        readOnly = answered,
+        singleLine = true,
+        textStyle = if (isReading) JapaneseText.Answer.copy(textAlign = TextAlign.Center)
+            else MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center),
+        placeholder = {
+            Text(
+                if (isReading) "かな (type romaji)" else "Meaning in English",
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        visualTransformation = if (isReading) KanaVisualTransformation else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Text,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { submit() }),
+        supportingText = if (hint != null) {
+            { Text(hint, modifier = Modifier.testTag("typed-hint")) }
+        } else null,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = bg,
+            unfocusedContainerColor = bg,
+            focusedBorderColor = accent,
+            unfocusedBorderColor = if (answered) accent else MaterialTheme.colorScheme.outlineVariant,
+            cursorColor = mode.accent,
+        ),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp).focusRequester(focus).testTag("typed-answer"),
+    )
+    if (!answered) {
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = { submit() },
+            enabled = value.text.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("typed-submit"),
+            colors = ButtonDefaults.buttonColors(containerColor = mode.accent),
+            shape = MaterialTheme.shapes.medium,
+        ) { Text("Check", style = MaterialTheme.typography.titleMedium) }
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+/** Shows typed romaji as kana without changing the text the keyboard is editing. */
+internal object KanaVisualTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val raw = text.text
+        val shown = KanaInput.convert(raw)
+        val toShown = IntArray(raw.length + 1) { o -> KanaInput.convert(raw.substring(0, o)).length.coerceAtMost(shown.length) }
+        toShown[raw.length] = shown.length
+        val mapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = toShown[offset.coerceIn(0, raw.length)]
+            override fun transformedToOriginal(offset: Int): Int {
+                val t = offset.coerceIn(0, shown.length)
+                return (0..raw.length).firstOrNull { toShown[it] >= t } ?: raw.length
+            }
+        }
+        return TransformedText(AnnotatedString(shown), mapping)
     }
 }
 
@@ -263,7 +413,7 @@ private fun AnswerCard(index: Int, option: AnswerOption, question: Question, sel
 
 @Composable
 private fun FeedbackPanel(state: QuizUiState, q: Question, mode: QuizMode, onContinue: () -> Unit) {
-    val correct = state.selected?.let(q::isCorrect) == true
+    val correct = state.answeredCorrectly
     val colors = MittsuTheme.colors
     Column(
         Modifier
@@ -280,7 +430,7 @@ private fun FeedbackPanel(state: QuizUiState, q: Question, mode: QuizMode, onCon
             color = if (correct) colors.correct else colors.incorrect,
             modifier = Modifier.testTag("feedback-title"),
         )
-        if (!correct && !q.isSelfCheck) {
+        if ((!correct || state.typedVerdict == TypedVerdict.CLOSE) && !q.isSelfCheck) {
             Text("Answer: ${q.correctAnswer}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
         }
         state.explanation?.let {

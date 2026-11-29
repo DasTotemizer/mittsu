@@ -15,6 +15,8 @@ data class SessionItem(
     val readingDone: Boolean = false,
     val incorrectMeaning: Int = 0,
     val incorrectReading: Int = 0,
+    /** Answered by typing rather than three choices (decided once, when the session starts). */
+    val typed: Boolean = false,
 ) {
     val isComplete: Boolean get() = (!needsMeaning || meaningDone) && (!needsReading || readingDone)
 }
@@ -108,6 +110,21 @@ class QuizSession private constructor(
             CompletedItem(after.subjectId, after.assignmentId, after.incorrectMeaning, after.incorrectReading)
         } else null
     }
+
+    /**
+     * Skips [current] without answering: nothing is counted and the question comes back later.
+     * Returns false when there is nothing else to ask first (the question would come straight back).
+     */
+    fun skip(): Boolean {
+        if (queue.size < 2) return false
+        val q = queue.removeFirst()
+        val position = minOf(queue.size, REQUEUE_MIN + random.nextInt(REQUEUE_SPREAD))
+        queue.add(position, q)
+        return true
+    }
+
+    /** True when [skip] would move the current question. */
+    val canSkip: Boolean get() = queue.size >= 2
 
     /**
      * Takes an item out of the session entirely (its questions too). Used when a real review

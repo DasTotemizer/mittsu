@@ -2,14 +2,20 @@ package app.mittsu.reviews
 
 import app.mittsu.database.AssignmentEntity
 import app.mittsu.domain.model.ReviewManagementMode
+import app.mittsu.quiz.AnswerStyle
 import app.mittsu.quiz.QuestionGenerator
 import app.mittsu.quiz.QuestionType
 import app.mittsu.quiz.QuizSubject
 import app.mittsu.repository.DashboardCalculator
 import java.time.Instant
 
-/** A due review that Mittsu can ask with three real answers. */
-data class ReviewCandidate(val assignment: AssignmentEntity, val subject: QuizSubject) {
+/** A due review that Mittsu can ask: by typing, or with three real answers. */
+data class ReviewCandidate(
+    val assignment: AssignmentEntity,
+    val subject: QuizSubject,
+    /** Answered by typing (see [AnswerStyle]); typed reviews don't need wrong answers to show. */
+    val typed: Boolean = false,
+) {
     /** What WaniKani requires: meaning always, reading for kanji and vocabulary. */
     val requiredTypes: List<QuestionType>
         get() = if (subject.type.hasReading) listOf(QuestionType.MEANING, QuestionType.READING) else listOf(QuestionType.MEANING)
@@ -46,6 +52,7 @@ data class ReviewQueue(
             now: Instant,
             /** Gentle Recovery: Apprentice items first, as they are the closest to being forgotten. */
             apprenticeFirst: Boolean = false,
+            answerStyle: AnswerStyle = AnswerStyle.ALWAYS_CHOICE,
         ): ReviewQueue {
             val due = assignments.filter { DashboardCalculator.isDueNow(it, now) }
             var notDownloaded = 0
@@ -57,8 +64,8 @@ data class ReviewQueue(
                 if (!subjects.containsKey(a.subjectId)) { notDownloaded++; continue }
                 val subject = subjects[a.subjectId]
                 if (subject == null) { cannotQuiz++; continue }
-                val candidate = ReviewCandidate(a, subject)
-                if (candidate.requiredTypes.all { generator.canAsk(subject, it) }) ready += candidate else cannotQuiz++
+                val candidate = ReviewCandidate(a, subject, typed = answerStyle.typedAt(a.srsStage))
+                if (candidate.typed || candidate.requiredTypes.all { generator.canAsk(subject, it) }) ready += candidate else cannotQuiz++
             }
             // Oldest first, so nothing waits indefinitely; then lower SRS stages, which need it most.
             // Gentle Recovery puts the SRS stage first instead.

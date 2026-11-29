@@ -43,6 +43,7 @@ class SettingsViewModel(
     fun setAdaptive(value: Boolean) = launchSet { repository.setAdaptiveDifficulty(value) }
     fun setQuizFocus(value: QuizFocus) = launchSet { repository.setQuizFocus(value) }
     fun setRandomise(value: Boolean) = launchSet { repository.setRandomiseAnswers(value) }
+    fun setAnswerStyle(value: app.mittsu.quiz.AnswerStyle) = launchSet { repository.setAnswerStyle(value) }
 
     private fun launchSet(block: suspend () -> Unit) {
         viewModelScope.launch { block() }

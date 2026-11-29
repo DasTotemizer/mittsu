@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mittsu.domain.model.Difficulty
 import app.mittsu.ui.theme.MittsuTheme
@@ -56,7 +57,7 @@ class QuizScreenTest {
         compose.onNodeWithTag("answer-3").assertDoesNotExist()
     }
 
-    @Test fun neverShowsATextInput() {
+    @Test fun choiceQuestionsNeverShowATextInput() {
         show(asking)
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)).assertCountEquals(0)
     }
@@ -93,5 +94,62 @@ class QuizScreenTest {
         compose.onNodeWithText("Practice results stay on this phone and are never sent to WaniKani.").assertExists()
         compose.onNodeWithText("3m 5s").assertExists()
         compose.onNodeWithText("82%").assertExists() // reading 9/11
+    }
+
+    private val typedReading = typedQuestion(TestSubjects.ichi, QuestionType.READING, Difficulty.NORMAL)
+
+    /**
+     * The answer field is focused as soon as it shows, and a focused field's blinking cursor
+     * never lets an auto-advancing test clock go idle. These tests drive the clock by hand.
+     */
+    private fun frames() = compose.mainClock.advanceTimeBy(200)
+
+    private fun showTyped(onSubmit: (String) -> Unit, onSkip: (() -> Unit)? = null) {
+        compose.mainClock.autoAdvance = false
+        var state by mutableStateOf(QuizUiState(phase = QuizPhase.Asking, question = typedReading, questionNumber = 1, totalItems = 10, canSkip = true))
+        compose.setContent {
+            MittsuTheme {
+                QuizScreen(state, realMode(), onSelect = {}, onContinue = {}, onFinishEarly = {}, onExit = {}, onRestart = {},
+                    onSubmitTyped = { text ->
+                        onSubmit(text)
+                        val v = AnswerChecker.check(typedReading.subject, typedReading.type, text)
+                        state = state.copy(typedVerdict = v, explanation = if (v.isFinal) Explanation.afterTyped(typedReading, v, text) else null)
+                    },
+                    onSkip = onSkip)
+            }
+        }
+        frames()
+    }
+
+    @Test fun typedReadingShowsRomajiAsKanaAndChecksIt() {
+        var submitted: String? = null
+        showTyped({ submitted = it })
+        compose.onNodeWithTag("quiz-type").assertTextEquals("Type the reading")
+        compose.onNodeWithTag("answer-0").assertDoesNotExist()
+        compose.onNodeWithTag("typed-answer").performTextInput("ichi")
+        frames()
+        compose.onNodeWithText("いち").assertExists()
+        compose.onNodeWithTag("typed-submit").performClick()
+        frames()
+        assertEquals("ichi", submitted)
+        compose.onNodeWithTag("feedback-title").assertTextEquals("Correct")
+    }
+
+    @Test fun anotherReadingAsksAgainWithAHint() {
+        showTyped({})
+        compose.onNodeWithTag("typed-answer").performTextInput("hito")
+        frames()
+        compose.onNodeWithTag("typed-submit").performClick()
+        frames()
+        compose.onNodeWithTag("typed-hint", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("feedback").assertDoesNotExist()
+    }
+
+    @Test fun skipButtonCallsSkip() {
+        var skips = 0
+        showTyped({}, onSkip = { skips++ })
+        compose.onNodeWithTag("skip").performClick()
+        frames()
+        assertEquals(1, skips)
     }
 }
