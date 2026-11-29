@@ -181,4 +181,12 @@ class ScreenshotCapture {
             app.mittsu.holiday.HolidayActions(),
         )
     }
+
+    @Test fun progressLight() = shootContent("progress-light", ThemePreference.LIGHT) {
+        app.mittsu.stats.StatsScreen(app.mittsu.stats.ProgressUiState.Ready(app.mittsu.stats.ProgressSamples.stats()), app.mittsu.stats.ProgressActions())
+    }
+
+    @Test fun progressDark() = shootContent("progress-dark", ThemePreference.DARK) {
+        app.mittsu.stats.StatsScreen(app.mittsu.stats.ProgressUiState.Ready(app.mittsu.stats.ProgressSamples.stats()), app.mittsu.stats.ProgressActions())
+    }
 }

@@ -21,7 +21,11 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(
     private val repository: SettingsRepository,
     private val account: AccountRepository,
+    unsentCount: kotlinx.coroutines.flow.Flow<Int> = kotlinx.coroutines.flow.flowOf(0),
 ) : ViewModel() {
+    /** Finished here but not yet on WaniKani: lost if the account is disconnected now. */
+    val unsent: StateFlow<Int> = unsentCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     val connection: StateFlow<ConnectionState> =
         account.connection.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConnectionState.Disconnected)
     val syncStatus: StateFlow<SyncStatus> = account.syncStatus
@@ -46,7 +50,12 @@ class SettingsViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SettingsViewModel(container.settingsRepository, container.accountRepository) }
+            initializer {
+                val unsent = kotlinx.coroutines.flow.combine(container.reviewRepository.outstanding(), container.lessonRepository.outstanding()) { r, l ->
+                    r.count { it.status == app.mittsu.database.ReviewStatus.PENDING } + l.count { it.status == app.mittsu.database.ReviewStatus.PENDING }
+                }
+                SettingsViewModel(container.settingsRepository, container.accountRepository, unsent)
+            }
         }
     }
 }

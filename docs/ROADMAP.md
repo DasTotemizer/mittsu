@@ -118,6 +118,20 @@
   again" re-reads the account. Mittsu never assumes it is on.
 - The plan is stored locally (DataStore, JSON); nothing is sent to WaniKani or anywhere else.
 
+## Phase 8 (done): statistics, polish and offline
+
+- **Progress** screen, read entirely from the local cache so it works offline:
+  - Level progress (kanji passed on the current level against the 90% WaniKani needs).
+  - Streak, reviews this week and in the last 30 days, and a 14-day chart of reviews done in Mittsu
+    with the share answered right first time.
+  - All-time meaning and reading accuracy from WaniKani's review statistics, and the SRS stages.
+  - Reviews coming up on each of the next 7 days, and the 5 trickiest subjects, with a shortcut to
+    practise weak subjects (practice never writes to WaniKani).
+- Custom practice choices are remembered between launches (DataStore, this phone only).
+- An offline banner on every screen. When the connection comes back, waiting reviews and lessons are
+  sent and WaniKani data is refreshed if it is stale.
+- Disconnecting warns when reviews or lessons haven't reached WaniKani yet.
+
 ## Known limitations so far
 
 - Sample data is shown until an account is connected (labelled in the UI).
@@ -131,11 +145,10 @@
 - If a review's send succeeds but the reply is lost, the retry is refused by WaniKani (already done)
   and shows as "not accepted"; the review itself did count. Nothing is ever recorded twice.
 - Ending a session early sends only fully answered subjects. Partly answered ones stay due.
-- Disconnecting the account discards reviews still waiting to be sent.
+- Disconnecting the account discards reviews still waiting to be sent (a warning says how many).
 - A lesson batch in progress is not saved if the app is closed; nothing is lost on WaniKani, the
   lessons simply stay available.
-- Practice choices are remembered only while the app is open.
-- Progress is a placeholder. Practice offers quick practice only.
+- Progress history covers only reviews and lessons done in Mittsu, since the API no longer lists past reviews.
 - Radicals that WaniKani shows only as an image (no character) are left out of quizzes for now.
 - Portrait-only by design.
 - Fonts use the system serif and sans-serif families (no bundled font files yet).

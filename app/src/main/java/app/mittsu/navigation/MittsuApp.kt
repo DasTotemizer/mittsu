@@ -4,6 +4,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -84,10 +89,13 @@ fun MittsuApp(container: AppContainer, navController: NavHostController = rememb
             }
         },
     ) { padding ->
+        val online by container.networkMonitor.online.collectAsStateWithLifecycle()
+        androidx.compose.foundation.layout.Column(Modifier.padding(padding)) {
+        androidx.compose.animation.AnimatedVisibility(visible = !online) { OfflineBanner() }
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.weight(1f),
             enterTransition = { fadeIn(tween(220)) },
             exitTransition = { fadeOut(tween(180)) },
         ) {
@@ -226,10 +234,22 @@ fun MittsuApp(container: AppContainer, navController: NavHostController = rememb
                     ),
                 )
             }
-            composable(Routes.STATS) { StatsScreen() }
+            composable(Routes.STATS) {
+                val vm: app.mittsu.stats.ProgressViewModel = viewModel(factory = app.mittsu.stats.ProgressViewModel.factory(container))
+                val state by vm.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { vm.onOpen() }
+                StatsScreen(
+                    state,
+                    app.mittsu.stats.ProgressActions(
+                        onConnect = { navController.navigate(Routes.CONNECT) },
+                        onPractiseWeak = { vm.practiseWeak(); navController.navigateTopLevel(Routes.PRACTICE) },
+                    ),
+                )
+            }
             composable(Routes.SETTINGS) {
                 val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
                 val settings by vm.settings.collectAsStateWithLifecycle()
+                val unsent by vm.unsent.collectAsStateWithLifecycle()
                 val connection by vm.connection.collectAsStateWithLifecycle()
                 val syncStatus by vm.syncStatus.collectAsStateWithLifecycle()
                 SettingsScreen(
@@ -247,6 +267,7 @@ fun MittsuApp(container: AppContainer, navController: NavHostController = rememb
                     onAdaptive = vm::setAdaptive,
                     onQuizFocus = vm::setQuizFocus,
                     onRandomise = vm::setRandomise,
+                    unsent = unsent,
                 )
             }
             composable(Routes.CONNECT) {
@@ -262,6 +283,28 @@ fun MittsuApp(container: AppContainer, navController: NavHostController = rememb
                 )
             }
         }
+        }
+    }
+}
+
+/** Shown on every screen while offline. Real answers are kept on the phone and sent later. */
+@Composable
+internal fun OfflineBanner() {
+    androidx.compose.foundation.layout.Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("offline-banner"),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Rounded.CloudOff, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+        Text(
+            "Offline. Reviews and lessons you finish are saved and sent when you're back online.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
     }
 }
 
